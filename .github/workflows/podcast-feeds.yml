@@ -1,0 +1,24 @@
+name: Podcast feeds
+
+# Reads every suggested podcast and downloads one episode of each, on the real network.
+# Not part of CI: a podcast may stop any day, and that says nothing about a change here.
+
+on:
+  push:
+    branches: [podcast-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  feeds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - env:
+          TORII_NAMES: "http://nihongoconteppei.com/feed/podcast;https://feeds.redcircle.com/e8ab057c-683d-4375-a197-2dcc42d4f851;https://anchor.fm/s/c56bd1c/podcast/rss;https://anchor.fm/s/3c2daac8/podcast/rss;https://anchor.fm/s/1fe5323c/podcast/rss;YUYU 日本語 Podcast;The Real Japanese Podcast;Learn Japanese with Noriko;Miku Real Japanese;4989 American Life;Bite size Japanese;ひいきびいき;Nihongo Switch"
+        run: cargo test -p fukikae-api --test podcast_feeds find_names -- --ignored --nocapture

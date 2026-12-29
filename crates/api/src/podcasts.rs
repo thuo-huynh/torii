@@ -19,7 +19,7 @@ use crate::{Api, ApiError, EpisodeDto, FollowedDto, FoundPodcastDto, NewEpisodeD
 pub use fukikae_podcast::{directory::APPLE, for_log, Reading};
 
 /// Files the window may play from the folder of Episodes.
-pub const AUDIO_EXTS: &[&str] = &["mp3", "m4a", "aac", "ogg", "wav"];
+pub const AUDIO_EXTS: &[&str] = &["m4a", "ogg", "wav"];
 /// Where Episodes are kept, in the data folder (ADR 0021).
 const EPISODES: &str = "podcasts";
 /// Two downloads of one Episode this far apart in length have different advertisements in them.
@@ -114,6 +114,16 @@ pub fn podcast_art(address: &str, dir: &Path, ffmpeg: Option<&Ffmpeg>) -> Result
     done.map(|()| file)
 }
 
+/// Removes what a download left behind when the app was closed in the middle of it.
+pub(crate) fn sweep(data_dir: &Path) {
+    for file in std::fs::read_dir(data_dir.join(EPISODES)).into_iter().flatten().flatten() {
+        let name = file.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".part") || name.ends_with(".tmp") || name.contains("-raw.") {
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+}
+
 /// What to do when the learner wants to study an Episode.
 pub enum StudyEpisode {
     /// It is in the Library already.
@@ -161,10 +171,28 @@ impl EpisodeDownload {
     }
 
     /// Downloads the audio, and the transcript if the feed has one that can be used. `skipped`
-    /// hears why one cannot, for the log. Without ffmpeg (still on its way) the length is the feed's.
-    pub fn run(&self, ffmpeg: Option<&Ffmpeg>, progress: &mut dyn FnMut(u64, u64), cancel: &AtomicBool, skipped: &mut dyn FnMut(&str)) -> Result<EpisodeArrived> {
-        let file = fukikae_podcast::download(&self.from.audio_url, &self.dir, self.key(), progress, cancel).map_err(audio_error)?;
-        let duration_ms = ffmpeg.and_then(|f| f.probe(&file).ok()).and_then(|i| i.duration_ms).or(self.duration_ms);
+    /// hears why one cannot, for the log.
+    pub fn run(&self, ffmpeg: &Ffmpeg, progress: &mut dyn FnMut(u64, u64), cancel: &AtomicBool, skipped: &mut dyn FnMut(&str)) -> Result<EpisodeArrived> {
+        // Under another name until the window can play it, so nothing half done is in the way.
+        let raw = fukikae_podcast::download(&self.from.audio_url, &self.dir, &format!("{}-raw", self.key()), progress, cancel).map_err(audio_error)?;
+        let place = |ending: &str| self.dir.join(format!("{}.{ending}", self.key()));
+        let made = place("tmp");
+        let file = match ffmpeg.seekable_audio(&raw, &made) {
+            Ok(true) => place("m4a"),
+            Ok(false) => place(&raw.extension().unwrap_or_default().to_string_lossy()),
+            Err(e) => {
+                skipped(&format!("audio: {e}"));
+                let _ = std::fs::remove_file(&raw);
+                let _ = std::fs::remove_file(&made);
+                return Err(if e.to_string().contains("No space left") { ApiError::DiskFull } else { ApiError::NotAudio });
+            }
+        };
+        let from = if made.exists() { &made } else { &raw };
+        let moved = std::fs::rename(from, &file).map_err(|e| ApiError::File { path: file.display().to_string(), reason: e.to_string() });
+        let _ = std::fs::remove_file(&raw);
+        let _ = std::fs::remove_file(&made);
+        moved?;
+        let duration_ms = ffmpeg.probe(&file).ok().and_then(|i| i.duration_ms).or(self.duration_ms);
         let tracks = if self.source_id.is_none() { self.transcript(skipped).into_iter().collect() } else { Vec::new() };
         Ok(EpisodeArrived { file, duration_ms, tracks })
     }

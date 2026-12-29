@@ -145,7 +145,7 @@ fn study(api: &Api, link: &str, key: &str) -> Result<i64, ApiError> {
     match api.study_episode(link, key)? {
         StudyEpisode::Open(id) => Ok(id),
         StudyEpisode::Download(d) => {
-            let arrived = d.run(Some(&Ffmpeg::from_path()), &mut |_, _| {}, &AtomicBool::new(false), &mut |_| {})?;
+            let arrived = d.run(&Ffmpeg::from_path(), &mut |_, _| {}, &AtomicBool::new(false), &mut |_| {})?;
             Ok(api.episode_arrived(&d, arrived)?.source_id)
         }
     }
@@ -264,7 +264,7 @@ fn studying_an_episode_puts_it_in_the_library_once() {
     let file = PathBuf::from(&view.source.media_path);
     assert!(file.is_absolute() && file.starts_with(p.data()) && file.exists());
     assert!(view.source.duration_ms.unwrap().abs_diff(3000) < 100);
-    assert_eq!(p.audio_files(), [format!("{key}.mp3")]);
+    assert_eq!(p.audio_files(), [format!("{key}.m4a")]);
     assert_eq!(serde_json::to_value(&api.library().unwrap()[0]).unwrap()["kind"], "podcast");
     assert_eq!(episode(&api.podcast(&link).unwrap().unwrap(), "第1話").source_id, Some(id));
 
@@ -275,7 +275,7 @@ fn studying_an_episode_puts_it_in_the_library_once() {
 #[test]
 fn the_kind_of_audio_is_read_from_the_file_not_the_feed() {
     let p = Place::new();
-    for (ending, kept) in [("m4a", "m4a"), ("aac", "aac"), ("ogg", "ogg"), ("opus", "ogg"), ("wav", "wav")] {
+    for (ending, kept) in [("mp3", "m4a"), ("aac", "m4a"), ("m4a", "m4a"),  ("ogg", "ogg"), ("opus", "ogg"), ("wav", "wav")] {
         let link = p.server.feed(&item(&p.server, "1", &format!("<guid>{ending}</guid>")));
         p.sound("/1.mp3", ending, 1);
         let api = Api::open(&p.dir.path().join(ending)).unwrap();
@@ -298,16 +298,23 @@ fn a_download_that_fails_or_is_stopped_leaves_nothing() {
     assert!(matches!(error(), ApiError::AudioOffline));
     p.server.put("/1.mp3", "<html>Please pay for this Episode</html>");
     assert!(matches!(error(), ApiError::NotAudio));
+    p.server.put("/1.mp3", b"ID3 but nothing else in it".to_vec());
+    assert!(matches!(error(), ApiError::NotAudio));
     p.server.answer("/1.mp3", Answer { status: 403, ..Default::default() });
     assert!(matches!(error(), ApiError::AudioRefused(403)));
 
     p.server.put("/1.mp3", sound);
     let StudyEpisode::Download(d) = api.study_episode(&link, &key).unwrap() else { panic!("not in the Library") };
     let stop = AtomicBool::new(false);
-    let stopped = d.run(None, &mut |_, _| stop.store(true, std::sync::atomic::Ordering::SeqCst), &stop, &mut |_| {});
+    let stopped = d.run(&Ffmpeg::from_path(), &mut |_, _| stop.store(true, std::sync::atomic::Ordering::SeqCst), &stop, &mut |_| {});
     assert!(matches!(stopped, Err(ApiError::Cancelled)));
 
     assert!(api.library().unwrap().is_empty() && p.audio_files().is_empty());
+    // The app was killed in the middle of one.
+    std::fs::write(p.data().join("podcasts/abc-raw.part"), "half").unwrap();
+    let api = p.api();
+    assert!(p.audio_files().is_empty());
+    read(&api, &link).unwrap();
     assert!(study(&api, &link, &key).is_ok());
 }
 
@@ -325,7 +332,7 @@ fn study_only_episode(p: &Place, api: &Api, more: &str) -> (i64, Vec<String>) {
     let show = read(api, &link).unwrap();
     let StudyEpisode::Download(d) = api.study_episode(&link, &show.episodes[0].key).unwrap() else { panic!("not in the Library") };
     let mut skipped = Vec::new();
-    let arrived = d.run(Some(&Ffmpeg::from_path()), &mut |_, _| {}, &AtomicBool::new(false), &mut |s| skipped.push(s.to_string())).unwrap();
+    let arrived = d.run(&Ffmpeg::from_path(), &mut |_, _| {}, &AtomicBool::new(false), &mut |s| skipped.push(s.to_string())).unwrap();
     (api.episode_arrived(&d, arrived).unwrap().source_id, skipped)
 }
 
@@ -574,7 +581,7 @@ fn a_backup_brings_podcasts_and_lines_to_another_computer_and_the_audio_comes_ag
     let again = |seconds| {
         p.sound("/1.mp3", "mp3", seconds);
         let d = api.audio_again(id).unwrap();
-        let arrived = d.run(Some(&Ffmpeg::from_path()), &mut |_, _| {}, &AtomicBool::new(false), &mut |_| {}).unwrap();
+        let arrived = d.run(&Ffmpeg::from_path(), &mut |_, _| {}, &AtomicBool::new(false), &mut |_| {}).unwrap();
         api.episode_arrived(&d, arrived).unwrap()
     };
     assert_eq!(again(3), EpisodeAdded { source_id: id, shifted: false });

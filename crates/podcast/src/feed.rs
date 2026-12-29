@@ -82,7 +82,7 @@ fn picture(node: Node) -> Option<String> {
 /// `h:mm:ss`, `mm:ss` or seconds, with or without parts of a second.
 fn duration(value: &str) -> Option<u64> {
     let seconds = value.split(':').try_fold(0.0, |total, part| part.trim().parse::<f64>().ok().map(|n| total * 60.0 + n))?;
-    (seconds.is_finite() && seconds >= 1.0 && seconds < 1e6).then_some((seconds * 1000.0) as u64)
+    (1.0..1e6).contains(&seconds).then_some((seconds * 1000.0) as u64)
 }
 
 /// The name of the day is only decoration, and some feeds have it wrong.

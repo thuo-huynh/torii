@@ -165,6 +165,26 @@ impl Ffmpeg {
         Ok(out)
     }
 
+    /// Makes an Episode's audio into a file the window plays and seeks in exactly. A bare MP3 or
+    /// AAC has no list of where each moment is, and the window lands seconds away from the Line
+    /// it was sent to; in an .mp4 the same sound, copied, has one. Returns whether `to` was
+    /// written; if not, `input` is fine as it is.
+    pub fn seekable_audio(&self, input: &Path, to: &Path) -> Result<bool> {
+        let info = self.probe(input)?;
+        let Some(codec) = info.audio_codec.as_deref() else {
+            return Err(MediaError::Failed { tool: "ffprobe", stderr: "no sound".into() });
+        };
+        let playable = PLAYABLE_AUDIO.contains(&codec) || codec.starts_with("pcm_");
+        if playable && !["mp3", "aac"].contains(&info.format.as_str()) {
+            return Ok(false);
+        }
+        let mut cmd = Command::new(&self.ffmpeg);
+        // The cover inside some files would make it a video.
+        cmd.args(["-y", "-v", "error", "-i"]).arg(input).args(["-map", "0:a:0", "-c:a", if playable { "copy" } else { "aac" }, "-movflags", "+faststart", "-f", "mp4"]).arg(to);
+        run("ffmpeg", &mut cmd)?;
+        Ok(true)
+    }
+
     /// One frame as a small .jpg, for a cover: the most typical of a few seconds, a little way
     /// in, so it is not a black opening.
     pub fn frame(&self, input: &Path, to: &Path) -> Result<()> {

@@ -163,6 +163,7 @@ impl Api {
     pub fn open(data_dir: &Path) -> Result<Api> {
         std::fs::create_dir_all(data_dir).map_err(|e| ApiError::File { path: data_dir.display().to_string(), reason: e.to_string() })?;
         let store = Store::open(&data_dir.join("fukikae.sqlite"))?;
+        podcasts::sweep(data_dir);
         Ok(Api { data_dir: data_dir.to_path_buf(), store, dict: None, analyzer: None, covers: std::env::temp_dir().join("fukikae-covers"), opened: Opened::default() })
     }
 

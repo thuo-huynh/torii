@@ -473,7 +473,7 @@ function Data({ info }: { info: DataInfo | null }) {
             Mở thư mục
           </button>
         </Row>
-        <Row name="Sao lưu" hint="Gồm từ đã lưu, lịch ôn, cài đặt và thư viện. File video không nằm trong bản sao lưu.">
+        <Row name="Sao lưu" hint="Gồm từ đã lưu, lịch ôn, cài đặt và thư viện. File video và âm thanh podcast không nằm trong bản sao lưu, podcast tải lại được.">
           <div className="acts">
             <button className="btn btn-quiet" type="button" onClick={backup}>
               Xuất

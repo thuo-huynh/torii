@@ -14,7 +14,9 @@ import { Logo } from "./components/Logo";
 import { WindowBar } from "./components/WindowBar";
 import { Backdrop } from "./components/Backdrop";
 import { go, href, RELOAD_EVENT, ToastProvider, useRoute, useToast, type Route } from "./ui";
+import { EpisodesProvider } from "./episodes";
 import { Home } from "./screens/Home";
+import { Podcasts } from "./screens/Podcasts";
 import { LibraryScreen } from "./screens/Library";
 import { Study } from "./screens/Study";
 import { Review } from "./screens/Review";
@@ -125,6 +127,7 @@ function Sidebar({ at, open, onToggle }: { at: Route["name"]; open: boolean; onT
     <nav className="sidebar" aria-label="Điều hướng chính">
       {link({ name: "home" }, "home", "Trang chủ")}
       {link({ name: "library" }, "shelf", "Thư viện")}
+      {link({ name: "podcasts" }, "podcast", "Podcast")}
       {link({ name: "words" }, "bookmark", "Từ đã lưu")}
       {link(
         { name: "review" },
@@ -303,11 +306,12 @@ function Shell({ route }: { route: Route }) {
       {!studying && <Topbar onFind={() => setFinding(true)} />}
       {!studying && <Sidebar at={route.name === "theme" ? "settings" : route.name} open={open} onToggle={toggleSidebar} />}
       {/* A new screen starts at its top. */}
-      <div className="main" key={route.name}>
+      <div className="main" key={route.name === "podcasts" ? href(route) : route.name}>
         <AutoDownloadBar />
         {route.name === "home" && <Home importer={importer} />}
         {route.name === "library" && <LibraryScreen importer={importer} />}
         {route.name === "study" && <Study key={`${route.id}-${route.line ?? ""}`} id={route.id} lineId={route.line} />}
+        {route.name === "podcasts" && <Podcasts feed={route.feed} />}
         {route.name === "words" && <Words at={route.id} />}
         {route.name === "review" && <Review onDue={setDue} />}
         {route.name === "theme" && <ThemeEditor key={route.id} id={route.id} />}
@@ -324,7 +328,9 @@ function Routed() {
   const route = useRoute();
   return (
     <LibraryProvider at={href(route)}>
-      <Shell route={route} />
+      <EpisodesProvider onPodcasts={route.name === "podcasts"}>
+        <Shell route={route} />
+      </EpisodesProvider>
     </LibraryProvider>
   );
 }

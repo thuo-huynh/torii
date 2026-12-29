@@ -514,6 +514,9 @@ impl Api {
     /// Media and times to play one Line (review "play the original clip").
     pub fn clip(&self, line_id: i64) -> Result<ClipDto> {
         let c = self.store.line_clip(line_id)?;
+        if c.kind == SourceKind::Podcast && !self.episode_file(c.media_path.as_deref().unwrap_or_default()).exists() {
+            return Err(ApiError::AudioMissing);
+        }
         Ok(ClipDto { source_id: c.source_id, media_path: self.media_path(c.kind, c.media_path), start_ms: c.start_ms, end_ms: c.end_ms })
     }
 

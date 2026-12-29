@@ -23,7 +23,7 @@ const GRADES: [Grade, string][] = [
   ["Easy", "Dễ"],
 ];
 
-/** Plays one Line of a local video, sound only. */
+/** Plays one Line of a local video or an Episode, sound only. */
 function useClip() {
   const audio = useRef<HTMLVideoElement | null>(null);
   const stopAt = useRef(0);
@@ -31,7 +31,7 @@ function useClip() {
   useEffect(() => stop, [stop]);
   const play = useCallback(async (lineId: number) => {
     const c = await api.clip(lineId);
-    if (!c.mediaPath) throw "Không tìm thấy video gốc của câu này.";
+    if (!c.mediaPath) throw "Không tìm thấy bản gốc của câu này.";
     let v = audio.current;
     if (!v) {
       v = document.createElement("video");
@@ -98,7 +98,7 @@ function useSound(card: ReviewCard | undefined) {
 
   const ex = card?.example;
   const text = ex?.ja ?? card?.reading ?? "";
-  const from = ex?.sourceKind === "localVideo" ? "video" : ex?.sourceKind === "youtube" && !noVideo ? "youtube" : "voice";
+  const from = ex?.sourceKind === "localVideo" || ex?.sourceKind === "podcast" ? "file" : ex?.sourceKind === "youtube" && !noVideo ? "youtube" : "voice";
   useEffect(() => {
     setNoVideo(false);
     youtube.current = null;

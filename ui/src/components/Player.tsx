@@ -3,14 +3,17 @@ import { api, inTauri, mediaUrl } from "../api";
 import { Icon } from "../Icons";
 import type { Playback } from "../playback";
 import type { Line, Source } from "../types";
+import { useEpisodes } from "../episodes";
+import { Cover } from "./Cover";
 import { JobBar, useJob, useModelReady } from "./Jobs";
+import { DownloadBar } from "./Episodes";
 import { videoCtl, YouTubeFrame, ytErrorText } from "./YouTube";
 
 /** The picture of a Source: its video, YouTube's own player, or what is in the way. */
 export function Player({ src, playback, startMs, onCopy }: { src: Source; playback: Playback; startMs: number; onCopy: () => Promise<unknown> }) {
   return (
-    <section className="player" aria-label="Video">
-      {src.kind === "youtube" ? <YouTube src={src} playback={playback} startMs={startMs} /> : <LocalVideo src={src} playback={playback} startMs={startMs} onCopy={onCopy} />}
+    <section className="player" aria-label={src.kind === "podcast" ? "Podcast" : "Video"}>
+      {src.kind === "youtube" ? <YouTube src={src} playback={playback} startMs={startMs} /> : src.kind === "podcast" ? <EpisodeAudio src={src} playback={playback} startMs={startMs} /> : <LocalVideo src={src} playback={playback} startMs={startMs} onCopy={onCopy} />}
     </section>
   );
 }
@@ -98,6 +101,60 @@ function LocalVideo({ src, playback, startMs, onCopy }: { src: Source; playback:
               : "Không phát được video. File gốc có thể đã bị đổi chỗ hoặc xoá. Phụ đề và từ đã lưu vẫn dùng được."}
           </p>
         </div>
+      )}
+    </>
+  );
+}
+
+/** An Episode: its picture, whole, and its sound. */
+function EpisodeAudio({ src, playback, startMs }: { src: Source; playback: Playback; startMs: number }) {
+  const { attach, setPlaying, clock, toggle } = playback;
+  const { downloads, again } = useEpisodes();
+  const [broken, setBroken] = useState(false);
+  const start = useRef(startMs);
+  start.current = startMs;
+  const mount = useCallback((a: HTMLAudioElement | null) => attach(a && videoCtl(a)), [attach]);
+  const download = downloads.find((d) => d.sourceId === src.id);
+  const coming = !!download && !download.error;
+  // New audio gets another chance.
+  useEffect(() => {
+    if (coming) return () => setBroken(false);
+  }, [coming]);
+  return (
+    <>
+      <div className="episode-art" onClick={src.audioMissing ? undefined : toggle}>
+        {src.cover && <img className="behind" src={mediaUrl(src.cover)} alt="" />}
+        <Cover item={src} className="square" />
+      </div>
+      {src.audioMissing || broken ? (
+        <div className="in-the-way" role={download ? "status" : "alert"}>
+          {coming ? (
+            <DownloadBar download={download} />
+          ) : (
+            <>
+              <p>{download?.error ?? (src.audioMissing ? "Âm thanh của tập này không còn trên máy." : "Không phát được âm thanh của tập này.")}</p>
+              <button className="btn btn-primary sm" type="button" onClick={() => again(src)}>
+                <Icon name="download" />
+                Tải lại âm thanh
+              </button>
+            </>
+          )}
+          <p className="small">Phụ đề, bản dịch và từ đã lưu vẫn dùng được.</p>
+        </div>
+      ) : (
+        <audio
+          ref={mount}
+          src={src.mediaPath ? mediaUrl(src.mediaPath) : undefined}
+          preload="auto"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onLoadedMetadata={(e) => {
+            e.currentTarget.currentTime = start.current / 1000;
+            clock.set(start.current);
+          }}
+          onTimeUpdate={(e) => clock.set(e.currentTarget.currentTime * 1000)}
+          onError={() => inTauri && setBroken(true)}
+        />
       )}
     </>
   );

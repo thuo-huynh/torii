@@ -1,7 +1,7 @@
 // Sample data so the UI can run in a plain browser (vite dev, screenshots). Never used inside Tauri.
 import { parseWords } from "./sample";
 import { matches } from "./text";
-import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, Lookup, ModelInfo, PartId, ReviewCard, SavedWord, Study } from "./types";
+import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, Lookup, ModelInfo, PartId, Podcast, ReviewCard, SavedWord, Study } from "./types";
 
 const LEMMA: Record<string, [string, string]> = { 行きました: ["行く", "いく"], 行った: ["行く", "いく"], 来る: ["来る", "くる"], 来たい: ["来る", "くる"], あります: ["ある", "ある"], 少なかったです: ["少ない", "すくない"], きれいでした: ["綺麗", "きれい"] };
 
@@ -35,6 +35,7 @@ const LIB: LibraryItem[] = empty
       { id: 3, kind: "youtube", title: "京都の朝さんぽ", durationMs: 600_000, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, jaOrigin: "youtube", viOrigin: "youtube", cover: "/sample/torii.jpg" },
       { id: 4, kind: "text", title: "Bài đọc: 京都のお寺", durationMs: null, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, jaOrigin: "file", viOrigin: null, cover: null },
       { id: 2, kind: "localVideo", title: "Anime tập 03", durationMs: 1_420_000, lineCount: 310, savedCount: 8, progressIdx: 120, lastStudiedAt: "2026-12-12T10:00:00Z", jaOrigin: "embedded", viOrigin: "file", cover: "/sample/train.jpg" },
+      { id: 5, kind: "podcast", title: "第12回 京都の朝の話", durationMs: 905_000, lineCount: 7, savedCount: 2, progressIdx: 2, lastStudiedAt: "2026-12-11T10:00:00Z", jaOrigin: "feed", viOrigin: "machine", cover: "/sample/fuji.jpg" },
     ];
 
 let saved: SavedWord[] = empty
@@ -71,6 +72,29 @@ function lookup(lemma: string, reading: string): Lookup {
   };
 }
 
+/** `?episodes=1600` shows how a long list scrolls. */
+const COUNT = Number(location.search.match(/episodes=(\d+)/)?.[1] ?? 12);
+const SHOW: Podcast = {
+  feed: "https://example.com/feed.xml",
+  title: "やさしい日本語の時間",
+  author: "山田 花",
+  art: "/sample/fuji.jpg",
+  about: "毎週、日本の生活や文化について、ゆっくり話します。初級から中級の人におすすめです。",
+  followed: true,
+  readAt: new Date().toISOString(),
+  episodes: Array.from({ length: COUNT }, (_, i) => ({
+    key: `e${i}`,
+    title: `第${COUNT - i}回 ${["京都の朝の話", "電車で会った人", "冬の食べ物", "引っ越しの準備"][i % 4]}`,
+    durationMs: 905_000 + i * 31_000,
+    publishedAt: new Date(Date.now() - i * 7 * 86_400_000).toISOString(),
+    hasAudio: i !== 5,
+    hasTranscript: i % 3 === 0,
+    isNew: i < 2,
+    sourceId: i === 3 ? 5 : null,
+  })),
+};
+const other = (title: string, author: string, art: string) => ({ feed: `https://example.com/${title}`, title, author, art });
+
 let reviewed = 0;
 /** `?set=theme:light,theme_day:paper` opens the preview with those settings. */
 const settings: Record<string, string> = Object.fromEntries((location.search.match(/set=([^&]+)/)?.[1] ?? "").split(",").filter(Boolean).map((kv) => decodeURIComponent(kv).split(/:(.*)/)));
@@ -92,7 +116,7 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
       const lines = location.search.includes("nolines") ? [] : doc ? LINES.map((l) => ({ ...l, startMs: 0, endMs: 0, vi: null })) : LINES;
       const hasWords = !missing("words");
       const s: Study = {
-        source: { id, title: item?.title ?? "京都の古いお寺を歩く", kind, mediaPath: kind === "youtube" ? "M7lc1UVf-VE" : "", durationMs: item?.durationMs ?? null, offsetMs: 0, progressLineId: doc ? null : 3, jaOrigin: item?.jaOrigin ?? "file", viOrigin: item?.viOrigin ?? null },
+        source: { id, title: item?.title ?? "京都の古いお寺を歩く", kind, mediaPath: kind === "youtube" ? "M7lc1UVf-VE" : "", durationMs: item?.durationMs ?? null, offsetMs: 0, progressLineId: doc ? null : 3, jaOrigin: item?.jaOrigin ?? "file", viOrigin: item?.viOrigin ?? null, podcast: kind === "podcast" ? SHOW.title : null, cover: item?.cover ?? null, audioMissing: kind === "podcast" && location.search.includes("noaudio") },
         lines: hasWords ? lines : lines.map((l) => ({ ...l, words: [] })),
         hasWords,
       };
@@ -199,6 +223,28 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
       };
       return r(f);
     }
+    case "podcasts":
+      return r({
+        followed: empty ? [] : [{ ...SHOW, newCount: 2 }, { ...other("旅するラジオ", "佐藤 健", "/sample/train.jpg"), readAt: SHOW.readAt, newCount: 0 }],
+        newEpisodes: empty ? [] : SHOW.episodes.filter((e) => e.isNew).map((e) => ({ ...e, feed: SHOW.feed, podcast: SHOW.title, art: SHOW.art })),
+        starters: [{ ...other("朝の一話", "", "/sample/torii.jpg"), why: "Nói chậm, câu ngắn, hợp với người mới học" }],
+      });
+    case "podcast":
+    case "read_podcast":
+      return r(SHOW);
+    case "search_podcasts":
+      if (a.name === "403") throw "Danh bạ podcast đang từ chối hoặc không trả lời. Thử lại sau ít phút, hoặc dán link RSS của podcast.";
+      return r(a.name === "0" ? [] : [other("やさしい日本語の時間", "山田 花", "/sample/fuji.jpg"), other("旅するラジオ", "佐藤 健", "/sample/train.jpg"), other("朝の一話", "鈴木 一", "/sample/torii.jpg")]);
+    case "podcast_art":
+      return r(a.address);
+    case "refresh_podcasts":
+      return r(0);
+    case "episode_downloads":
+      return r([{ key: "e1", title: "電車で会った人", sourceId: null, running: true, done: 6_100_000, total: 14_500_000 }]);
+    case "episode_notes":
+      return r("今週は京都の朝について話しました。\n\n・お寺\n・朝ごはん");
+    case "study_episode":
+      return r(5);
     case "speak":
     case "make_captions":
     case "translate_source":

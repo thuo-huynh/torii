@@ -306,6 +306,7 @@ impl Ffmpeg {
     /// Read from ffmpeg as it decodes, so a long film is not held twice in memory.
     pub fn speech_audio(&self, input: &Path) -> Result<Vec<f32>> {
         use std::io::Read;
+        let ms = self.probe(input).ok().and_then(|i| i.duration_ms).unwrap_or_default().min(24 * 3_600_000);
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.args(["-v", "error", "-i"])
             .arg(input)
@@ -321,7 +322,9 @@ impl Ffmpeg {
             let _ = stderr.read_to_string(&mut s);
             s
         });
-        let mut samples = Vec::new();
+        // Hours of sound fill most of a gigabyte. A vector that grows by itself takes twice that
+        // for a moment, so it starts at the right size, with a second to spare.
+        let mut samples = Vec::with_capacity(ms as usize * 16 + 16_000);
         let mut buf = vec![0u8; 1 << 16];
         let mut carry = 0usize;
         loop {

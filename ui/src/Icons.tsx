@@ -11,6 +11,7 @@ export type IconName =
   | "info"
   | "link"
   | "mic"
+  | "podcast"
   | "offline"
   | "check"
   | "edit"
@@ -77,6 +78,7 @@ const SPRITE = `
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-podcast" viewBox="0 0 24 24"><circle cx="12" cy="10.5" r="2"/><path d="M10.6 15.5h2.8l-.6 5h-1.6zM8 14.4a5.5 5.5 0 1 1 8 0M6 17.2a9 9 0 1 1 12 0"/></symbol>
     <symbol id="i-offline" viewBox="0 0 24 24"><path d="M2.5 8.5a14 14 0 0 1 6-3M21.5 8.5a14 14 0 0 0-8.3-3.4M5.5 12a9.5 9.5 0 0 1 3.5-2M18.5 12a9.5 9.5 0 0 0-2.4-1.6M9 15.5a4.5 4.5 0 0 1 6 0M12 19h0M3.5 3.5l17 17"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>

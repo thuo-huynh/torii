@@ -104,7 +104,7 @@ test("chỉnh Offset và tốc độ", async () => {
 test("tua bằng bàn phím và bằng chuột trên thanh thời gian", async () => {
   await openApp("#/study/1/11");
   await currentLine();
-  const bar = screen.getByRole("slider", { name: "Thời điểm trong video" });
+  const bar = screen.getByRole("slider", { name: "Thời điểm trong bài" });
   fireEvent.keyDown(bar, { key: "ArrowRight" });
   expect(video().currentTime).toBe(6);
   expect(bar.getAttribute("aria-valuetext")).toBe("0:06");

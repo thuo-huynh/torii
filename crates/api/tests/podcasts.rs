@@ -577,6 +577,7 @@ fn a_backup_brings_podcasts_and_lines_to_another_computer_and_the_audio_comes_ag
     assert!(view.source.audio_missing && view.lines.len() == 2);
     assert_eq!(view.source.progress_line_id, Some(line.id));
     assert!(matches!(api.caption_media(id), Err(ApiError::AudioMissing)));
+    assert!(matches!(api.clip(line.id), Err(ApiError::AudioMissing)));
 
     let again = |seconds| {
         p.sound("/1.mp3", "mp3", seconds);

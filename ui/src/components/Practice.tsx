@@ -99,7 +99,7 @@ export function ShadowPanel({ line, waits, onPlayOriginal }: { line: Line; waits
     <section className="practice" aria-label="Shadowing">
       <div>
         <h2>Nói theo câu này</h2>
-        <p className="muted">{waits ? "Video tự dừng sau mỗi câu để tới lượt bạn." : "Nghe câu gốc, rồi nói theo."}</p>
+        <p className="muted">{waits ? "Bài tự dừng sau mỗi câu để tới lượt bạn." : "Nghe câu gốc, rồi nói theo."}</p>
       </div>
       <div className="lane">
         <b>Gốc</b>

@@ -38,10 +38,11 @@ export const KIND: Record<Kind, { label: string; icon: IconName }> = {
   youtube: { label: "YouTube", icon: "yt" },
   pdf: { label: "PDF", icon: "doc" },
   text: { label: "Văn bản", icon: "text" },
+  podcast: { label: "Podcast", icon: "podcast" },
 };
 
-const ORIGIN_JA: Record<Origin, string> = { embedded: "Nhật có sẵn trong video", file: "Nhật từ file", youtube: "Nhật từ YouTube", whisper: "Nhật tự tạo từ tiếng nói", machine: "Nhật" };
-const ORIGIN_VI: Record<Origin, string> = { embedded: "Việt có sẵn", file: "Việt từ file", youtube: "Việt từ YouTube", whisper: "Việt", machine: "Việt dịch máy" };
+const ORIGIN_JA: Record<Origin, string> = { embedded: "Nhật có sẵn trong video", file: "Nhật từ file", youtube: "Nhật từ YouTube", feed: "Nhật từ lời thoại của podcast", whisper: "Nhật tự tạo từ tiếng nói", machine: "Nhật" };
+const ORIGIN_VI: Record<Origin, string> = { embedded: "Việt có sẵn", file: "Việt từ file", youtube: "Việt từ YouTube", feed: "Việt từ podcast", whisper: "Việt", machine: "Việt dịch máy" };
 
 /** Where the subtitles of a Source come from. */
 export const subsLabel = (l: Pick<LibraryItem, "jaOrigin" | "viOrigin" | "kind">) =>

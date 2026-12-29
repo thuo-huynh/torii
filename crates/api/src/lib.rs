@@ -14,6 +14,7 @@ use wana_kana::ConvertJapanese;
 pub mod import;
 pub mod models;
 pub mod parts;
+pub mod update;
 mod covers;
 mod reminder;
 mod search;
@@ -119,6 +120,16 @@ pub enum ApiError {
     ModelCorrupt(String),
     #[error("Không ghi được mô hình ra ổ đĩa: {0}. Kiểm tra dung lượng trống.")]
     ModelDisk(String),
+    #[error("Không kiểm tra được bản mới. Kiểm tra mạng rồi thử lại.")]
+    UpdateCheck,
+    #[error("GitHub chưa cho kiểm tra bản mới (mã {0}). Thử lại sau ít phút.")]
+    UpdateRefused(u16),
+    #[error("Tải bản mới bị ngắt. Bấm Cập nhật để tải tiếp phần còn lại.")]
+    UpdateDownload,
+    #[error("File cài đặt tải về không đúng với bản đã phát hành nên đã bị xoá. Bấm Cập nhật để tải lại.")]
+    UpdateCorrupt,
+    #[error("Không mở được bộ cài của bản mới: {0}.")]
+    UpdateDisk(String),
 }
 
 impl From<StoreError> for ApiError {

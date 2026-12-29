@@ -3,6 +3,7 @@
 // for the installer. For GitHub, or a Windows account without Torii: it writes to its data.
 //   node scripts/try-app.mjs <folder of fukikae.exe>
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
@@ -379,6 +380,50 @@ await app.picture("review");
 await app.click(`.win-close`);
 await until("the app to end", () => !app.running).catch(() => {});
 check("closing without the tray ends it", !app.running);
+
+// ---------- updating itself (ADR 0022), to a pretend 99.0.0 that is this same installer ----------
+
+const setup = readdirSync(".").find((f) => f.endsWith("-setup.exe"));
+const bytes = readFileSync(setup);
+let digest = "0".repeat(64);
+const releases = createServer((ask, answer) => {
+  if (ask.url === "/setup") return void answer.writeHead(200, { "content-length": bytes.length }).end(bytes);
+  answer.end(JSON.stringify({ tag_name: "v99.0.0", assets: [{ name: setup, size: bytes.length, digest: `sha256:${digest}`, browser_download_url: `http://127.0.0.1:${releases.address().port}/setup` }] }));
+});
+await new Promise((ok) => releases.listen(0, "127.0.0.1", ok));
+process.env.TORII_RELEASES = `http://127.0.0.1:${releases.address().port}/`;
+const LISTED = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fukikae";
+const listed = () => powershell(`(Get-ItemProperty '${LISTED}').DisplayVersion`);
+const version = listed();
+powershell(`Set-ItemProperty '${LISTED}' DisplayVersion '0.0.1'`);
+app = await App.start();
+const words = (await app.call("saved_words")).length;
+const said = () => app.js(`document.querySelector("main").innerText`);
+const pressUpdate = () => app.js(`[...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Cập nhật").click()`);
+await app.go("#/settings/update");
+await until("the new version", async () => (await said()).includes("Có bản 99.0.0"));
+await app.picture("update");
+await pressUpdate();
+await until("the refusal", async () => (await said()).includes("không đúng với bản đã phát hành"), 60);
+check("an installer with another sha256 is not run", app.running && listed() === "0.0.1");
+digest = createHash("sha256").update(bytes).digest("hex");
+await app.js(`[...document.querySelectorAll(".tab")].find((t) => t.textContent === "Dữ liệu").click()`);
+await app.go("#/settings/update");
+await until("the new version again", async () => (await said()).includes("Có bản 99.0.0"));
+const first = app.process.pid;
+await pressUpdate();
+await until("Torii to close", () => !app.running, 60);
+const now = () => powershell(`(Get-Process fukikae -ErrorAction SilentlyContinue).Id`);
+const opened = await until("Torii to open again by itself", now, 90).catch(() => "");
+check("it closes, is installed and opens again by itself", opened !== "" && opened !== String(first), opened);
+check("the installer did its work", listed() === version, listed());
+releases.close();
+await wait(5000);
+if (opened) powershell(`Stop-Process -Id ${opened.split(/\s+/).join(",")} -Force`);
+await wait(3000);
+app = await App.start();
+check("with everything the learner had", (await app.call("saved_words")).length === words && words > 0, words);
+await app.kill();
 
 if (failed) {
   console.log(`${failed} WRONG`);

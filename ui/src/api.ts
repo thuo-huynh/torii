@@ -1,6 +1,6 @@
 // The window talks to Rust only through these calls (spec 3: the UI never touches files or the database).
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
-import type { AutoDownload, DataInfo, Downloading, FoundPodcast, Podcast, Podcasts, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, Lookup, MiniStyle, ReviewCard, SavedWord, Settings, Study, VoiceStyle } from "./types";
+import type { AutoDownload, DataInfo, Downloading, FoundPodcast, Podcast, Podcasts, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, Lookup, MiniStyle, ReviewCard, SavedWord, Settings, Study, Update, VoiceStyle } from "./types";
 import { mockInvoke } from "./mock";
 import type { InstallerColors } from "./themes";
 
@@ -94,6 +94,11 @@ export const api = {
   dataInfo: () => invoke<DataInfo>("data_info"),
   openDataDir: () => invoke<void>("open_data_dir"),
   openLogs: () => invoke<void>("open_logs"),
+  /** Asks GitHub for a newer version. */
+  checkUpdate: () => invoke<Update>("check_update"),
+  /** Downloads it, then closes the app for its installer: `update-progress` and `update-failed` events. */
+  installUpdate: () => invoke<void>("install_update"),
+  openRelease: () => invoke<void>("open_release"),
   openFeedback: () => invoke<void>("open_feedback"),
   /** Steps still running when the app last closed: it crashed or was killed. */
   interrupted: async () => (await invoke<string[] | undefined>("interrupted")) ?? [],

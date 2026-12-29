@@ -203,6 +203,7 @@ textarea.field{line-height:1.8;resize:vertical}
 .model>.what{flex:1 1 280px;min-width:0}
 .model b{font-size:17px}
 .model .meter{max-width:520px;margin-top:12px}
+.update-meter{width:240px}
 .ready{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 .credits-block{padding-top:36px}
 .settings .panels{margin-top:-2px}
@@ -221,6 +222,7 @@ textarea.field{line-height:1.8;resize:vertical}
 @media (max-width:1100px){
   .page{padding:28px 32px 40px}
   .set-cols,.keys{grid-template-columns:minmax(0,1fr)}
+  .settings .tabs{column-gap:20px}
   .set-cols section+section{padding-top:36px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

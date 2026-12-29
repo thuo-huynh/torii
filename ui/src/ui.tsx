@@ -11,6 +11,7 @@ export const SETTINGS_TABS = {
   models: "Từ điển và mô hình",
   keys: "Phím tắt",
   data: "Dữ liệu",
+  update: "Cập nhật",
 } as const;
 export type SettingsTab = keyof typeof SETTINGS_TABS;
 

@@ -115,6 +115,15 @@ export interface Found {
 }
 
 export interface DataInfo { dataDir: string; version: string }
+export interface Update {
+  current: string;
+  /** null when this is the newest version. */
+  newest: { version: string; size: number | null } | null;
+  /** False for the portable copy. */
+  canInstall: boolean;
+  /** It is being downloaded already. */
+  installing: boolean;
+}
 
 /** Keys and valid values: crates/api/src/settings.rs. */
 export type Settings = Record<

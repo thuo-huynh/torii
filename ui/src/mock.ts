@@ -1,7 +1,7 @@
 // Sample data so the UI can run in a plain browser (vite dev, screenshots). Never used inside Tauri.
 import { parseWords } from "./sample";
 import { matches } from "./text";
-import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, Lookup, ModelInfo, PartId, Podcast, ReviewCard, SavedWord, Study } from "./types";
+import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, Lookup, ModelInfo, PartId, Podcast, ReviewCard, SavedWord, Study, Update } from "./types";
 
 const LEMMA: Record<string, [string, string]> = { 行きました: ["行く", "いく"], 行った: ["行く", "いく"], 来る: ["来る", "くる"], 来たい: ["来る", "くる"], あります: ["ある", "ある"], 少なかったです: ["少ない", "すくない"], きれいでした: ["綺麗", "きれい"] };
 
@@ -179,6 +179,12 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
     case "data_info": {
       const d: DataInfo = { dataDir: "C:\\Users\\ban\\AppData\\Roaming\\app.fukikae.desktop", version: "0.1.0" };
       return r(d);
+    }
+    case "check_update": {
+      // `?update=new`, `portable` or `installing`; nothing newer otherwise.
+      const now = location.search.match(/update=(\w+)/)?.[1];
+      const u: Update = { current: "0.11.1", newest: now ? { version: "0.12.0", size: 18_172_696 } : null, canInstall: now !== "portable", installing: now === "installing" };
+      return r(u);
     }
     case "recordings":
       return r([]);

@@ -50,7 +50,7 @@ Each line plays in sync with the video. Click a line to jump to it, loop it, slo
 
 ## What the app fetches by itself
 
-The installer is small because it brings only the app. The first time it starts, it downloads the rest in the background, once; after that everything except YouTube and finding or downloading podcasts runs on your computer with no internet. There is nothing else to install. First come the parts the app itself needs (about 170 MB): the UniDic and JMdict dictionaries, yt-dlp, PDFium and ffmpeg. If you open something whose part is still on its way, the app says so and carries on when it arrives. Then come the offline models (about 2.7 GB). **Settings → Từ điển và mô hình** lists everything and lets you remove a model. Every file is checked against a pinned sha256 and downloads resume where they stopped.
+The installer is small because it brings only the app. The first time it starts, it downloads the rest in the background, once; after that everything except YouTube and finding or downloading podcasts runs on your computer with no internet. There is nothing else to install. First come the parts the app itself needs (about 170 MB): the UniDic and JMdict dictionaries, yt-dlp, PDFium and ffmpeg. If you open something whose part is still on its way, the app says so and carries on when it arrives. Then come the offline models (about 2.7 GB). When there is a newer Torii, **Settings → Cập nhật** downloads it, installs it and opens it again. **Settings → Từ điển và mô hình** lists everything and lets you remove a model. Every file is checked against a pinned sha256 and downloads resume where they stopped.
 
 | Model | What it adds | Size |
 |---|---|---|

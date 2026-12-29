@@ -21,6 +21,7 @@ mod desktop;
 mod installer_look;
 mod log;
 mod podcasts;
+mod update;
 use log::Step;
 
 type Res<T> = Result<T, ApiError>;
@@ -72,6 +73,7 @@ struct App {
     jobs: Arc<Mutex<HashMap<JobKey, Arc<AtomicBool>>>>,
     /// Episodes being downloaded, one after another.
     episodes: podcasts::Queue,
+    update: update::Update,
 }
 
 /// A Job kind ("captions", "translate", "convert") and its Source.
@@ -1159,6 +1161,7 @@ pub fn run() {
             let cache = app.path().app_cache_dir()?;
             let paths = Paths { data, cache };
             let models = Arc::new(Models::new(paths.data.join("models"), Registry::builtin()));
+            update::sweep(&paths);
             let api = paths.api(&models)?;
             // Only pictures the app made itself live there.
             let _ = app.asset_protocol_scope().allow_directory(paths.covers(), false);
@@ -1182,6 +1185,7 @@ pub fn run() {
                 full_place: Mutex::default(),
                 jobs: Arc::default(),
                 episodes: podcasts::Queue::default(),
+                update: update::Update::default(),
             });
             podcasts::keep_up(app.handle().clone());
             let handle = app.handle().clone();
@@ -1261,6 +1265,9 @@ pub fn run() {
             podcasts::episode_audio_again,
             podcasts::episode_downloads,
             podcasts::stop_episode,
+            update::check_update,
+            update::install_update,
+            update::open_release,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Torii")

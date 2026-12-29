@@ -7,6 +7,7 @@ import { type View, VIEWS } from "../components/Lines";
 import { ModelRows } from "../components/Models";
 import { StageLine } from "../components/Stage";
 import { Played } from "../components/Timeline";
+import { UpdateTab } from "../components/Update";
 import { useVoice } from "../components/Voice";
 import { Icon } from "../Icons";
 import { SAMPLE } from "../sample";
@@ -540,7 +541,7 @@ function Data({ info }: { info: DataInfo | null }) {
 }
 
 /** Tabs with something in them. A tab appears when its first choice does something. */
-const READY: SettingsTab[] = ["look", "subtitles", "learning", "models", "keys", "data"];
+const READY: SettingsTab[] = ["look", "subtitles", "learning", "models", "keys", "data", "update"];
 
 export function SettingsScreen({ tab }: { tab: SettingsTab }) {
   const [info, setInfo] = useState<DataInfo | null>(null);
@@ -564,6 +565,7 @@ export function SettingsScreen({ tab }: { tab: SettingsTab }) {
         {tab === "models" && <ModelsTab />}
         {tab === "keys" && <Keys />}
         {tab === "data" && <Data info={info} />}
+        {tab === "update" && <UpdateTab />}
       </div>
     </main>
   );

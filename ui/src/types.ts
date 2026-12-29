@@ -120,7 +120,7 @@ export interface DataInfo { dataDir: string; version: string }
 export type Settings = Record<
   | "theme" | "theme_night" | "theme_day" | "own_themes" | "accent" | "accent_color"
   | "glow" | "glow_motion" | "glow_lap" | "edge_light" | "radius" | "timeline" | "ui_scale" | "ui_font" | "compact_list" | "sidebar" | "shortcuts"
-  | "ja_size" | "ja_font" | "default_furigana" | "default_roles" | "default_view" | "auto_translate"
+  | "ja_size" | "line_align" | "ja_font" | "default_furigana" | "default_roles" | "default_view" | "auto_translate"
   | "speed" | "loops" | "pause_on_lookup" | "pause_after_line" | "hide_unheard" | "voice" | "daily_cards" | "autoplay_example"
   | "reminder" | "reminder_time" | "tray" | "autostart" | "mini_on_top" | "mini_style",
   string

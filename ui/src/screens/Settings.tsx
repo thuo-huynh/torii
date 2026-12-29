@@ -196,6 +196,9 @@ function Subtitles() {
           <Row name="Cỡ chữ" hint="Áp dụng cho câu đang học và thẻ ôn.">
             <Segmented label="Cỡ chữ" value={settings.ja_size} onChange={(v) => set("ja_size", v)} options={[["m", "Vừa"], ["l", "Lớn"], ["xl", "Rất lớn"]]} />
           </Row>
+          <Row name="Căn câu đang học" hint="Cả câu Nhật và bản dịch dưới hình.">
+            <Segmented label="Căn câu đang học" value={settings.line_align} onChange={(v) => set("line_align", v)} options={[["left", "Trái"], ["center", "Giữa"], ["right", "Phải"]]} />
+          </Row>
           <Row name="Font chữ Nhật">
             <Segmented label="Font chữ Nhật" value={settings.ja_font} onChange={(v) => set("ja_font", v)} options={[["gothic", "Gothic"], ["mincho", "Mincho"]]} />
           </Row>

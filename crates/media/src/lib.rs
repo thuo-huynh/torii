@@ -178,6 +178,16 @@ impl Ffmpeg {
         Ok(())
     }
 
+    /// A picture as a .jpg no wider than `width`.
+    pub fn shrink(&self, picture: &Path, width: u32, to: &Path) -> Result<()> {
+        let mut cmd = Command::new(&self.ffmpeg);
+        cmd.args(["-y", "-v", "error", "-i"]).arg(picture);
+        cmd.args(["-frames:v", "1", "-vf", &format!("scale='min({width},iw)':-2"), "-pix_fmt", "yuvj420p", "-q:v", "3"]).arg(to);
+        run("ffmpeg", &mut cmd)?;
+        std::fs::metadata(to)?;
+        Ok(())
+    }
+
     /// A picture shrunk to `width` x `height`, as RGB bytes.
     pub fn pixels(&self, picture: &Path, width: u32, height: u32) -> Result<Vec<u8>> {
         let mut cmd = Command::new(&self.ffmpeg);

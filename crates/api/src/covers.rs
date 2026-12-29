@@ -1,4 +1,5 @@
-//! Cover pictures of the library: one frame of a local video, or YouTube's own thumbnail. They
+//! Cover pictures of the library: one frame of a local video, YouTube's own thumbnail, or the
+//! picture of an Episode. They
 //! are a cache: made after the Source is added, made again when missing, never in a backup.
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,8 @@ use crate::{Api, ApiError, Result};
 enum From {
     Video(PathBuf),
     Youtube(String),
+    /// Address of the picture in the feed.
+    Podcast(String),
 }
 
 /// One cover still to be made. Making it needs no database, so the window stays free.
@@ -30,6 +33,7 @@ impl CoverJob {
             From::Youtube(id) => fukikae_youtube::thumbnail(id)
                 .map_err(|e| ApiError::Media(e.to_string()))
                 .and_then(|bytes| std::fs::write(&part, bytes).map_err(io)),
+            From::Podcast(address) => crate::podcast_art(address, self.to.parent().expect("has a folder"), Some(ffmpeg)).and_then(|art| std::fs::copy(art, &part).map(drop).map_err(io)),
         };
         let done = made.and_then(|()| std::fs::rename(&part, &self.to).map_err(io));
         if done.is_err() {
@@ -37,6 +41,12 @@ impl CoverJob {
         }
         done
     }
+}
+
+/// A short file name for `origin`.
+pub(crate) fn name_of(origin: &str) -> String {
+    let hash = origin.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    format!("{hash:016x}")
 }
 
 impl Api {
@@ -49,8 +59,7 @@ impl Api {
     /// Named after the Source and what it was made from: numbers are used again after a delete
     /// and mean other Sources after a restore.
     pub(crate) fn cover_file(&self, source_id: i64, origin: &str) -> PathBuf {
-        let hash = origin.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
-        self.covers.join(format!("{source_id}-{hash:016x}.jpg"))
+        self.covers.join(format!("{source_id}-{}.jpg", name_of(origin)))
     }
 
     /// The cover of a Source if it is there already.
@@ -66,6 +75,10 @@ impl Api {
             let from = match item.kind {
                 SourceKind::LocalVideo => From::Video(item.origin_uri.clone().into()),
                 SourceKind::Youtube => From::Youtube(item.origin_uri.clone()),
+                SourceKind::Podcast => match self.store.episode_origin(item.id)?.and_then(|o| o.art) {
+                    Some(art) => From::Podcast(art),
+                    None => continue,
+                },
                 SourceKind::Pdf | SourceKind::Text => continue,
             };
             let to = self.cover_file(item.id, &item.origin_uri);

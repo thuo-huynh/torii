@@ -6,7 +6,9 @@ use fukikae_core::language::Lang;
 use fukikae_core::subtitle::Cue;
 use rusqlite::{params, Connection, OptionalExtension};
 
+mod podcasts;
 mod words;
+pub use podcasts::{EpisodeOrigin, FollowedPodcast, NewEpisode, PodcastSummary};
 pub use words::{ExampleView, ReviewItem, SaveWord, SavedWordView};
 
 
@@ -29,6 +31,8 @@ pub enum SourceKind {
     Youtube,
     Pdf,
     Text,
+    /// An Episode whose audio is in the app's own folder.
+    Podcast,
 }
 
 impl SourceKind {
@@ -37,6 +41,7 @@ impl SourceKind {
             "youtube" => SourceKind::Youtube,
             "pdf" => SourceKind::Pdf,
             "text" => SourceKind::Text,
+            "podcast" => SourceKind::Podcast,
             _ => SourceKind::LocalVideo,
         }
     }
@@ -47,6 +52,7 @@ impl SourceKind {
             SourceKind::Youtube => "youtube",
             SourceKind::Pdf => "pdf",
             SourceKind::Text => "text",
+            SourceKind::Podcast => "podcast",
         }
     }
 }
@@ -56,6 +62,8 @@ pub enum TrackOrigin {
     Embedded,
     File,
     Youtube,
+    /// The transcript a podcast feed links to.
+    Feed,
     /// Made from speech on this computer. Whisper was the first Model to do it, and its
     /// name stays in the database.
     Whisper,
@@ -68,6 +76,7 @@ impl TrackOrigin {
             "embedded" => TrackOrigin::Embedded,
             "file" => TrackOrigin::File,
             "youtube" => TrackOrigin::Youtube,
+            "feed" => TrackOrigin::Feed,
             "whisper" => TrackOrigin::Whisper,
             "machine" => TrackOrigin::Machine,
             _ => return None,
@@ -79,6 +88,7 @@ impl TrackOrigin {
             TrackOrigin::Embedded => "embedded",
             TrackOrigin::File => "file",
             TrackOrigin::Youtube => "youtube",
+            TrackOrigin::Feed => "feed",
             TrackOrigin::Whisper => "whisper",
             TrackOrigin::Machine => "machine",
         }
@@ -165,6 +175,7 @@ pub struct SourceInfo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineClip {
     pub source_id: i64,
+    pub kind: SourceKind,
     pub media_path: Option<String>,
     pub start_ms: i64,
     pub end_ms: i64,
@@ -262,6 +273,39 @@ CREATE TABLE model(
 CREATE TABLE setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 "#, r#"
 ALTER TABLE line ADD COLUMN page INTEGER;
+"#, r#"
+CREATE TABLE podcast(
+  id INTEGER PRIMARY KEY,
+  feed_url TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  author TEXT NOT NULL,
+  art_url TEXT,
+  about TEXT NOT NULL,
+  followed_at TEXT NOT NULL,
+  read_at TEXT NOT NULL,
+  etag TEXT,
+  modified TEXT
+);
+CREATE TABLE episode(
+  podcast_id INTEGER NOT NULL REFERENCES podcast(id) ON DELETE CASCADE,
+  place INTEGER NOT NULL,
+  key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  audio_url TEXT,
+  duration_ms INTEGER,
+  published_at TEXT,
+  art_url TEXT,
+  transcripts TEXT NOT NULL,
+  is_new INTEGER NOT NULL,
+  PRIMARY KEY(podcast_id, key)
+);
+CREATE TABLE podcast_source(
+  source_id INTEGER PRIMARY KEY REFERENCES source(id) ON DELETE CASCADE,
+  podcast TEXT NOT NULL,
+  audio_url TEXT NOT NULL,
+  art_url TEXT
+);
 "#];
 
 /// A text column without copying it.
@@ -680,12 +724,13 @@ impl Store {
     pub fn line_clip(&self, line_id: i64) -> Result<LineClip> {
         self.conn
             .query_row(
-                "SELECT s.id, s.media_path, l.start_ms + s.offset_ms, l.end_ms + s.offset_ms
+                "SELECT s.id, s.media_path, l.start_ms + s.offset_ms, l.end_ms + s.offset_ms, s.kind
                  FROM line l JOIN track t ON t.id = l.track_id JOIN source s ON s.id = t.source_id WHERE l.id = ?1",
                 [line_id],
                 |r| {
                     Ok(LineClip {
                         source_id: r.get(0)?,
+                        kind: SourceKind::parse(&r.get::<_, String>(4)?),
                         media_path: r.get(1)?,
                         start_ms: r.get::<_, Option<i64>>(2)?.unwrap_or(0),
                         end_ms: r.get::<_, Option<i64>>(3)?.unwrap_or(0),

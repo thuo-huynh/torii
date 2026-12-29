@@ -1,9 +1,10 @@
 // Uses the installed app on Windows the way a learner does and looks at what Windows makes of it: the
-// small window, the open dropdown, a word's meanings, the tray, starting with Windows, the reminder and the colours left
+// small window, the open dropdown, a word's meanings, a podcast, the tray, starting with Windows, the reminder and the colours left
 // for the installer. For GitHub, or a Windows account without Torii: it writes to its data.
 //   node scripts/try-app.mjs <folder of fukikae.exe>
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -265,6 +266,68 @@ await app.click(".lookup .sense-foot .link-btn");
 await wait(300);
 check("English is one press away", (await lookup()).includes("up-to-date"));
 await app.picture("lookup");
+
+// ---------- a podcast (#57), from a server in this script ----------
+
+const sound = resolve("app-pictures", "tap.mp3");
+const cover = resolve("app-pictures", "bia.jpg");
+// A changing bitrate without a table of contents, which a browser by itself seeks badly.
+execFileSync(join(ffmpeg, bin), ["-v", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=if(lt(mod(t\\,20)\\,10)\\,0.4*sin(2000*t)\\,0.01*random(0)):d=600:s=44100", "-c:a", "libmp3lame", "-q:a", "4", "-write_xing", "0", sound]);
+execFileSync(join(ffmpeg, bin), ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1400x1400:duration=1", "-frames:v", "1", cover]);
+const clock = (s) => `00:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}.000`;
+const spoken = `WEBVTT\n\n${[...Array(120)].map((_, i) => `${clock(i * 5)} --> ${clock(i * 5 + 4)}\n今日は新しいお寺へ行きました。\n`).join("\n")}`;
+const server = createServer((ask, answer) => {
+  const at = `http://127.0.0.1:${server.address().port}`;
+  const pages = {
+    "/feed.xml": () => ["application/rss+xml", `<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>やさしい日本語</title><itunes:author>Torii</itunes:author><description>ゆっくり話します。</description><itunes:image href="${at}/bia.jpg"/>
+      <item><guid>1</guid><title>お寺の話</title><pubDate>Sun, 20 Dec 2026 09:00:00 +0900</pubDate><itunes:duration>10:00</itunes:duration><enclosure url="${at}/tap.mp3" type="audio/mpeg" length="1"/><podcast:transcript url="${at}/tap.vtt" type="text/vtt" language="ja"/></item></channel></rss>`],
+    "/tap.mp3": () => ["audio/mpeg", readFileSync(sound)],
+    "/bia.jpg": () => ["image/jpeg", readFileSync(cover)],
+    "/tap.vtt": () => ["text/vtt", spoken],
+  };
+  const page = pages[ask.url]?.();
+  if (!page) return void answer.writeHead(404).end();
+  answer.writeHead(200, { "content-type": page[0] }).end(page[1]);
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const feed = `http://127.0.0.1:${server.address().port}/feed.xml`;
+await app.go("#/podcasts");
+// Only with the keyboard, as somebody without a mouse has to.
+await app.js(`document.querySelector('input[aria-label="Tên podcast hoặc link RSS"]').focus()`);
+await app.send("Input.insertText", { text: feed });
+await app.key("Enter", "Enter", 13);
+await until("the Podcast", () => app.js(`!!document.querySelector(".episode")`));
+await until("its picture", () => app.js(`document.querySelector(".show-head img")?.naturalWidth > 0`));
+const press = async (label) => {
+  await app.js(`[...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === ${JSON.stringify(label)}).focus()`);
+  await app.key("Enter", "Enter", 13);
+};
+await press("Theo dõi");
+await until("following", async () => (await app.call("podcasts")).followed.length === 1);
+await app.picture("podcast");
+await press("Học お寺の話");
+await until("the Episode in Study", () => app.js(`document.querySelector("audio")?.readyState >= 2`), 90);
+server.close();
+server.closeAllConnections();
+const heard = `document.querySelector("audio")`;
+const length = await app.js(`${heard}.duration`);
+check("the whole Episode is there", near(length, 600, 1), length);
+check("its transcript became Lines", (await app.call("study", { id: Number((await app.js("location.hash")).split("/")[2]) })).lines.length === 120);
+check("its picture is whole", await app.js(`(() => { const r = document.querySelector(".episode-art .cover").getBoundingClientRect(); return Math.abs(r.width - r.height) < 2 && r.height > 100; })()`));
+await app.js(`void (${heard}.muted = true)`);
+await app.click(`.play[aria-label="Phát"]`);
+// Loud for ten seconds, silent for ten: the level says where the sound really is.
+const loud = `(async (at) => { const a = ${heard}; a.currentTime = at; await new Promise((ok) => (a.onseeked = ok));
+  const c = (window.ear ??= (() => { const x = new AudioContext(), s = x.createMediaElementSource(a), n = x.createAnalyser(); s.connect(n); return { x, n }; })()); await c.x.resume(); a.muted = false;
+  await new Promise((ok) => setTimeout(ok, 700)); const v = new Float32Array(c.n.fftSize); c.n.getFloatTimeDomainData(v); return Math.max(...v) > 0.1; })`;
+const seeks = [];
+for (const at of [401, 411, 508.5, 518.5, 101, 111]) seeks.push(await app.js(`${loud}(${at})`));
+check("it seeks to the exact place without a network", JSON.stringify(seeks) === "[true,false,true,false,true,false]", seeks);
+await app.picture("podcast-study");
+await app.click(`.play[aria-label="Dừng"], .play`);
+await app.go("#/podcasts");
+await wait(1000);
+check("the followed Podcast is there without a network", (await app.js(`document.querySelector("main").innerText`)).includes("やさしい日本語"));
 
 // ---------- tray, start with Windows, reminder (#24) ----------
 

@@ -22,11 +22,12 @@
 
 ![Torii: a video with its Japanese line, furigana, grammar colours and a word lookup beside it](docs/images/hero.jpg)
 
-*Torii* (鳥居) is the gate at the entrance of a Japanese shrine, the one in the icon. Paste a YouTube link, drop in a video with its Japanese subtitles (and Vietnamese ones if you have them), open a PDF or paste a Japanese text. Torii splits it into lines, adds furigana, marks the subject, verb and set phrases in colour, and lets you click any word to look it up and save it with the exact line where you met it. Saved words come back as review cards scheduled by FSRS. Your library and words stay on your computer; only YouTube videos and their captions come from the internet.
+*Torii* (鳥居) is the gate at the entrance of a Japanese shrine, the one in the icon. Paste a YouTube link, drop in a video with its Japanese subtitles (and Vietnamese ones if you have them), pick a podcast episode, open a PDF or paste a Japanese text. Torii splits it into lines, adds furigana, marks the subject, verb and set phrases in colour, and lets you click any word to look it up and save it with the exact line where you met it. Saved words come back as review cards scheduled by FSRS. Your library and words stay on your computer; only YouTube videos, their captions and podcasts come from the internet.
 
-## Four kinds of source
+## Five kinds of source
 
 - **YouTube link**: the video plays in YouTube's own player inside the app and the lines follow it. Japanese captions are read from YouTube (made by the uploader first, auto-generated otherwise), Vietnamese ones too when the video has them. A video without Japanese captions gets them by itself: Torii fetches only its audio (never the video), a speech model writes the lines on your computer, Hy-MT2 adds the Vietnamese side, and the audio is deleted afterwards. The first time, it asks once to download the two models.
+- **Podcast**: search Japanese podcasts by name or paste an RSS link, follow the ones you like, and press *Học* on an episode. Torii downloads its audio, reads the transcript in the feed when there is one with times (otherwise the speech model writes the lines on your computer), and opens it in the same study screen. The audio stays on your computer until you delete the episode, so you can study it offline.
 - **Video on your computer** with `.srt .ass .vtt` subtitles, or subtitles inside an `.mkv`.
 - **PDF** with horizontal Japanese text: the page shows on the left, its sentences on the right. Vertical (tategaki) and scanned image-only PDFs are not supported yet, and the app says so.
 - **Pasted text**: paste any Japanese text, and it opens as sentences in the same reading view.
@@ -49,7 +50,7 @@ Each line plays in sync with the video. Click a line to jump to it, loop it, slo
 
 ## What the app fetches by itself
 
-The installer is small because it brings only the app. The first time it starts, it downloads the rest in the background, once; after that everything except YouTube runs on your computer with no internet. There is nothing else to install. First come the parts the app itself needs (about 170 MB): the UniDic and JMdict dictionaries, yt-dlp, PDFium and ffmpeg. If you open something whose part is still on its way, the app says so and carries on when it arrives. Then come the offline models (about 2.7 GB). **Settings → Từ điển và mô hình** lists everything and lets you remove a model. Every file is checked against a pinned sha256 and downloads resume where they stopped.
+The installer is small because it brings only the app. The first time it starts, it downloads the rest in the background, once; after that everything except YouTube and finding or downloading podcasts runs on your computer with no internet. There is nothing else to install. First come the parts the app itself needs (about 170 MB): the UniDic and JMdict dictionaries, yt-dlp, PDFium and ffmpeg. If you open something whose part is still on its way, the app says so and carries on when it arrives. Then come the offline models (about 2.7 GB). **Settings → Từ điển và mô hình** lists everything and lets you remove a model. Every file is checked against a pinned sha256 and downloads resume where they stopped.
 
 | Model | What it adds | Size |
 |---|---|---|
@@ -126,6 +127,7 @@ crates/store    SQLite schema and repositories
 crates/dict     JMdict + Hán Việt dictionary builder and lookup
 crates/media    ffmpeg: probe, remux for WebView2, embedded subtitles
 crates/doc      PDF text through pdfium, vertical and image-only detection
+crates/podcast  Podcast feeds, episode audio, transcripts, the podcast directory
 crates/youtube  YouTube link parsing, captions and audio through yt-dlp, built-in fallback (kept in one place)
 docs/           Spec, decisions (docs/adr), tickets, design, README images
 scripts/        prepare-release.sh, fetch-unidic.sh, screenshots.mjs
@@ -154,6 +156,7 @@ If a step fails, nothing is published: use **Re-run failed jobs** in the Actions
 - [FFmpeg](https://ffmpeg.org) (LGPL build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)) to read video.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) to read YouTube captions and fetch audio; the app keeps its copy up to date.
 - [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD-3-Clause / Apache-2.0, build from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) to read PDF text.
+- Podcasts are searched in Apple's public podcast directory and downloaded from the address in each feed. The recordings belong to their makers.
 - YouTube videos play in YouTube's embedded player under YouTube's terms; Torii never downloads the video. For a video without Japanese captions it fetches the audio only, to write the subtitles, and deletes it afterwards. This goes against YouTube's terms; use it for personal study only.
 - Fonts: Bricolage Grotesque, Be Vietnam Pro, JetBrains Mono, BIZ UDPGothic and BIZ UDPMincho, SIL Open Font License.
 - The look borrows ideas from [Kumo](https://github.com/thuo-huynh/kumo), a music player by the same author.

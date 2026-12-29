@@ -401,8 +401,8 @@ fn episode_dto(e: &Episode, is_new: bool, source_id: Option<i64>) -> EpisodeDto 
     }
 }
 
-/// Podcasts for somebody who does not know any. Every feed in the list was read, found to be
-/// Japanese and downloaded from before it was added (`podcast-feeds.yml` checks them again).
+/// Podcasts for somebody who does not know any. Only feeds that were read, found to be
+/// Japanese and downloaded from belong in the list.
 pub fn starters() -> Vec<StarterDto> {
     serde_json::from_str(include_str!("starters.json")).expect("checked by a test")
 }

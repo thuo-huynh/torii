@@ -1,1 +1,56 @@
-[]
+[
+  {
+    "feed": "http://nihongoconteppei.com/feed/podcast",
+    "title": "Nihongo con Teppei for beginners",
+    "art": "http://nihongoconteppei.com/wp-content/uploads/powerpress/Japanese_podcast_for_beginners_(Nihongo_con_Teppei).png",
+    "why": "Tập ngắn vài phút, nói đơn giản, hợp với người mới học"
+  },
+  {
+    "feed": "https://anchor.fm/s/3c2daac8/podcast/rss",
+    "title": "SAKURA TIPS｜Listen to Japanese",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded_nologo/9996258/9996258-1603107639536-7b90c589a76a2.jpg",
+    "why": "Tập khoảng 5 phút, nói rõ từng câu; đã ngừng ra tập mới nhưng còn hơn 600 tập"
+  },
+  {
+    "feed": "https://anchor.fm/s/c56bd1c/podcast/rss",
+    "title": "Let’s Talk in Japanese!",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded_nologo/1970111/1970111-1714390986040-5a9393c138232.jpg",
+    "why": "Giáo viên nói vừa sức, không quá khó; nhiều tập có sẵn lời thoại"
+  },
+  {
+    "feed": "https://anchor.fm/s/1fe5323c/podcast/rss",
+    "title": "日本語の聴解のためのPodcast",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/5251143/5251143-1763513869835-306e9a3a557d4.jpg",
+    "why": "Giáo viên kể chuyện về Nhật Bản để luyện nghe; nhiều tập có sẵn lời thoại"
+  },
+  {
+    "feed": "https://rss.buzzsprout.com/1739827.rss",
+    "title": "The Miku Real Japanese Podcast",
+    "art": "https://storage.buzzsprout.com/e3auyko2lz1aqyfhj57wnnflccd7?.jpg",
+    "why": "Tiếng Nhật như người Nhật nói hằng ngày, cho ai muốn luyện hội thoại"
+  },
+  {
+    "feed": "https://anchor.fm/s/463a19c0/podcast/rss",
+    "title": "The Bite size Japanese Podcast",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/11682128/11682128-1752914930547-d8143e8b970b1.jpg",
+    "why": "Chuyện đời sống và văn hoá Nhật, hợp với trình độ N3 đến N2"
+  },
+  {
+    "feed": "https://anchor.fm/s/1380f800/podcast/rss",
+    "title": "Learn Japanese with Noriko",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded/3172192/3172192-1580928765546-9ac6decd1173b.jpg",
+    "why": "Giáo viên nói chuyện tự nhiên, cho trình độ trung cấp trở lên"
+  },
+  {
+    "feed": "https://anchor.fm/s/cda85d4/podcast/rss",
+    "title": "YUYUの日本語Podcast",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded/2056477/2056477-1628703988225-10035af46cf65.jpg",
+    "why": "Tập dài về nhiều chủ đề, cho ai muốn nghe lâu và quen tốc độ tự nhiên"
+  },
+  {
+    "feed": "https://feed.podbean.com/americanlife4989/feed.xml",
+    "title": "4989 American Life",
+    "art": "https://pbcdn1.podbean.com/imglogo/image-logo/2709971/logo_2.jpg",
+    "why": "Người Nhật kể chuyện sống ở Mỹ, nói với người Nhật chứ không phải bài học"
+  }
+]

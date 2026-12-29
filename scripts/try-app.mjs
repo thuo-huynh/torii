@@ -317,11 +317,14 @@ check("its picture is whole", await app.js(`(() => { const r = document.querySel
 await app.js(`void (${heard}.muted = true)`);
 await app.click(`.play[aria-label="Phát"]`);
 // Loud for ten seconds, silent for ten: the level says where the sound really is.
-const loud = `(async (at) => { const a = ${heard}; a.currentTime = at; await new Promise((ok) => (a.onseeked = ok));
-  const c = (window.ear ??= (() => { const x = new AudioContext(), s = x.createMediaElementSource(a), n = x.createAnalyser(); s.connect(n); return { x, n }; })()); await c.x.resume(); a.muted = false;
-  await new Promise((ok) => setTimeout(ok, 700)); const v = new Float32Array(c.n.fftSize); c.n.getFloatTimeDomainData(v); return Math.max(...v) > 0.1; })`;
+// A second element plays the same file: one from another origin gives its sound away only when asked with CORS.
+const loud = `(async (at) => { const a = (window.ear ??= Object.assign(new Audio(), { crossOrigin: "anonymous", src: ${heard}.src }));
+  if (!a.near) { const x = new AudioContext(), s = x.createMediaElementSource(a); a.near = x.createAnalyser(); s.connect(a.near); a.near.connect(x.destination); await x.resume(); await a.play(); }
+  a.currentTime = at; await new Promise((ok) => (a.onseeked = ok)); await new Promise((ok) => setTimeout(ok, 700));
+  const v = new Float32Array(a.near.fftSize); a.near.getFloatTimeDomainData(v); return Math.max(...v) > 0.1; })`;
 const seeks = [];
 for (const at of [401, 411, 508.5, 518.5, 101, 111]) seeks.push(await app.js(`${loud}(${at})`));
+await app.js(`window.ear.pause()`);
 check("it seeks to the exact place without a network", JSON.stringify(seeks) === "[true,false,true,false,true,false]", seeks);
 await app.picture("podcast-study");
 await app.click(`.play[aria-label="Dừng"], .play`);

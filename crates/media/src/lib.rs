@@ -165,6 +165,26 @@ impl Ffmpeg {
         Ok(out)
     }
 
+    /// Makes an Episode's audio into a file the window plays and seeks in exactly. A bare MP3 or
+    /// AAC has no list of where each moment is, and the window lands seconds away from the Line
+    /// it was sent to; in an .mp4 the same sound, copied, has one. Returns whether `to` was
+    /// written; if not, `input` is fine as it is.
+    pub fn seekable_audio(&self, input: &Path, to: &Path) -> Result<bool> {
+        let info = self.probe(input)?;
+        let Some(codec) = info.audio_codec.as_deref() else {
+            return Err(MediaError::Failed { tool: "ffprobe", stderr: "no sound".into() });
+        };
+        let playable = PLAYABLE_AUDIO.contains(&codec) || codec.starts_with("pcm_");
+        if playable && !["mp3", "aac"].contains(&info.format.as_str()) {
+            return Ok(false);
+        }
+        let mut cmd = Command::new(&self.ffmpeg);
+        // The cover inside some files would make it a video.
+        cmd.args(["-y", "-v", "error", "-i"]).arg(input).args(["-map", "0:a:0", "-c:a", if playable { "copy" } else { "aac" }, "-movflags", "+faststart", "-f", "mp4"]).arg(to);
+        run("ffmpeg", &mut cmd)?;
+        Ok(true)
+    }
+
     /// One frame as a small .jpg, for a cover: the most typical of a few seconds, a little way
     /// in, so it is not a black opening.
     pub fn frame(&self, input: &Path, to: &Path) -> Result<()> {
@@ -174,6 +194,16 @@ impl Ffmpeg {
         cmd.args(["-map", "0:v:0", "-frames:v", "1", "-vf", "thumbnail=60,scale=640:-2", "-q:v", "4"]).arg(to);
         run("ffmpeg", &mut cmd)?;
         // ffmpeg calls it a success when there was nothing to write.
+        std::fs::metadata(to)?;
+        Ok(())
+    }
+
+    /// A picture as a .jpg no wider than `width`.
+    pub fn shrink(&self, picture: &Path, width: u32, to: &Path) -> Result<()> {
+        let mut cmd = Command::new(&self.ffmpeg);
+        cmd.args(["-y", "-v", "error", "-i"]).arg(picture);
+        cmd.args(["-frames:v", "1", "-vf", &format!("scale='min({width},iw)':-2"), "-pix_fmt", "yuvj420p", "-q:v", "3"]).arg(to);
+        run("ffmpeg", &mut cmd)?;
         std::fs::metadata(to)?;
         Ok(())
     }
@@ -276,6 +306,7 @@ impl Ffmpeg {
     /// Read from ffmpeg as it decodes, so a long film is not held twice in memory.
     pub fn speech_audio(&self, input: &Path) -> Result<Vec<f32>> {
         use std::io::Read;
+        let ms = self.probe(input).ok().and_then(|i| i.duration_ms).unwrap_or_default().min(24 * 3_600_000);
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.args(["-v", "error", "-i"])
             .arg(input)
@@ -291,7 +322,9 @@ impl Ffmpeg {
             let _ = stderr.read_to_string(&mut s);
             s
         });
-        let mut samples = Vec::new();
+        // Hours of sound fill most of a gigabyte. A vector that grows by itself takes twice that
+        // for a moment, so it starts at the right size, with a second to spare.
+        let mut samples = Vec::with_capacity(ms as usize * 16 + 16_000);
         let mut buf = vec![0u8; 1 << 16];
         let mut carry = 0usize;
         loop {

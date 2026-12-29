@@ -12,7 +12,7 @@ export const DEFAULTS: Settings = {
   theme: "dark", theme_night: "night", theme_day: "day", own_themes: "[]", accent: "theme", accent_color: "#FF8A5C",
   glow: "medium", glow_motion: "clouds", glow_lap: "40", edge_light: "on", radius: "medium", timeline: "wave",
   ui_scale: "100", ui_font: "bricolage", compact_list: "off", sidebar: "open", shortcuts: "{}",
-  ja_size: "m", ja_font: "gothic", default_furigana: "on", default_roles: "on", default_view: "both", auto_translate: "on",
+  ja_size: "m", line_align: "left", ja_font: "gothic", default_furigana: "on", default_roles: "on", default_view: "both", auto_translate: "on",
   speed: "100", loops: "3", pause_on_lookup: "on", pause_after_line: "on", hide_unheard: "on", voice: "", daily_cards: "200", autoplay_example: "on",
   reminder: "off", reminder_time: "19:00", tray: "off", autostart: "off", mini_on_top: "on", mini_style: "wide",
 };
@@ -115,7 +115,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (loaded && !draft) api.saveInstallerLook(JSON.parse(forInstaller)).catch(() => {});
   }, [loaded, draft, forInstaller]);
 
-  const { radius, ui_font, compact_list, ja_size, ja_font, ui_scale } = settings;
+  const { radius, ui_font, compact_list, ja_size, line_align, ja_font, ui_scale } = settings;
   useLayoutEffect(() => {
     const root = document.documentElement;
     ["--r-s", "--r-m", "--r-l", "--r-full"].forEach((name, i) => root.style.setProperty(name, `${(RADIUS[radius] ?? RADIUS.medium)[i]}px`));
@@ -123,9 +123,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--row-h", compact_list === "on" ? "48px" : "64px");
     root.style.setProperty("--line-pad", compact_list === "on" ? "5px" : "11px");
     root.dataset.jaSize = ja_size;
+    root.dataset.lineAlign = line_align;
     if (ja_font === "mincho") root.style.setProperty("--jp", '"BIZ UDPMincho", "Yu Mincho", "MS PMincho", serif');
     else root.style.removeProperty("--jp");
-  }, [radius, ui_font, compact_list, ja_size, ja_font]);
+  }, [radius, ui_font, compact_list, ja_size, line_align, ja_font]);
   useEffect(() => {
     if (loaded) api.setZoom(Number(ui_scale)).catch(() => {});
   }, [loaded, ui_scale]);

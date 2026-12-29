@@ -45,7 +45,7 @@ export function SourceRow({ item, onDelete }: { item: LibraryItem; onDelete?: ()
   );
 }
 
-const KINDS: [Kind | "all", string][] = [["all", "Tất cả"], ["localVideo", "Video"], ["youtube", "YouTube"], ["pdf", "PDF"], ["text", "Văn bản"]];
+const KINDS: [Kind | "all", string][] = [["all", "Tất cả"], ["localVideo", "Video"], ["youtube", "YouTube"], ["podcast", "Podcast"], ["pdf", "PDF"], ["text", "Văn bản"]];
 
 export function LibraryScreen({ importer }: { importer: Importer }) {
   const { home, error, reload } = useLibrary();
@@ -119,7 +119,7 @@ export function LibraryScreen({ importer }: { importer: Importer }) {
       {deleting && (
         <Confirm
           title={`Xoá “${deleting.title}” khỏi thư viện?`}
-          body="Phụ đề, bản dịch và tiến độ của bài sẽ bị xoá. Từ đã lưu và thẻ ôn vẫn được giữ. File gốc trên máy không bị đụng tới."
+          body={`Phụ đề, bản dịch và tiến độ của bài sẽ bị xoá. Từ đã lưu và thẻ ôn vẫn được giữ. ${deleting.kind === "podcast" ? "Âm thanh đã tải cũng bị xoá để trả lại chỗ trên máy." : "File gốc trên máy không bị đụng tới."}`}
           yes="Xoá"
           no="Giữ lại"
           onYes={() => remove(deleting)}

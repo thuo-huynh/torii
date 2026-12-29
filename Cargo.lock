@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "fukikae-api",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-api"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "fukikae-core",
@@ -1449,6 +1449,7 @@ dependencies = [
  "fukikae-doc",
  "fukikae-media",
  "fukikae-models",
+ "fukikae-podcast",
  "fukikae-store",
  "fukikae-youtube",
  "serde",
@@ -1460,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "lindera",
@@ -1473,7 +1474,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-dict"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1483,7 +1484,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-doc"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "fukikae-core",
  "pdfium-render",
@@ -1492,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-media"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1501,7 +1502,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-models"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "flate2",
  "fs4",
@@ -1516,8 +1517,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "fukikae-podcast"
+version = "0.11.0"
+dependencies = [
+ "chrono",
+ "fukikae-core",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "fukikae-speech"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "fukikae-core",
  "fukikae-media",
@@ -1530,10 +1546,11 @@ dependencies = [
 
 [[package]]
 name = "fukikae-store"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "fukikae-core",
+ "fukikae-podcast",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1542,7 +1559,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-translate"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -1552,7 +1569,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-voice"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "libloading",
  "serde",
@@ -1563,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "fukikae-youtube"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "fukikae-core",
  "serde",
@@ -3873,6 +3890,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

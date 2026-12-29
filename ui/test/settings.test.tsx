@@ -72,3 +72,14 @@ test("không mở được trình duyệt thì chỉ địa chỉ trang góp ý"
   await user.click(screen.getByRole("button", { name: "Viết góp ý" }));
   expect(await screen.findByText(/torii-jp\.vercel\.app\/gop-y/)).toBeTruthy();
 });
+
+test("câu đang học căn trái, giữa hoặc phải", async () => {
+  const { user, calls } = await openApp("#/settings/subtitles");
+  const pick = within(await screen.findByRole("radiogroup", { name: "Căn câu đang học" }));
+  expect(pick.getByRole("radio", { name: "Trái" }).getAttribute("aria-checked")).toBe("true");
+  await user.click(pick.getByRole("radio", { name: "Giữa" }));
+  expect(document.documentElement.dataset.lineAlign).toBe("center");
+  await user.click(pick.getByRole("radio", { name: "Phải" }));
+  expect(document.documentElement.dataset.lineAlign).toBe("right");
+  expect(calls("set_setting")).toEqual([{ key: "line_align", value: "center" }, { key: "line_align", value: "right" }]);
+});

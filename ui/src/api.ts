@@ -1,6 +1,6 @@
 // The window talks to Rust only through these calls (spec 3: the UI never touches files or the database).
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
-import type { AutoDownload, DataInfo, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, Lookup, MiniStyle, ReviewCard, SavedWord, Settings, Study, VoiceStyle } from "./types";
+import type { AutoDownload, DataInfo, Downloading, FoundPodcast, Podcast, Podcasts, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, Lookup, MiniStyle, ReviewCard, SavedWord, Settings, Study, VoiceStyle } from "./types";
 import { mockInvoke } from "./mock";
 import type { InstallerColors } from "./themes";
 
@@ -34,6 +34,26 @@ export const api = {
   importPdf: (path: string) => invoke<number>("import_pdf", { path }),
   addText: (title: string, text: string) => invoke<number>("add_text", { title, text }),
   addYoutube: (link: string) => invoke<number>("add_youtube", { link }),
+  podcasts: () => invoke<Podcasts>("podcasts"),
+  /** A Podcast as it was last read; null when it has to be read first. */
+  podcast: (feed: string) => invoke<Podcast | null>("podcast", { feed }),
+  /** Asks the Podcast's server. */
+  readPodcast: (link: string) => invoke<Podcast>("read_podcast", { link }),
+  searchPodcasts: (name: string) => invoke<FoundPodcast[]>("search_podcasts", { name }),
+  /** The picture at an address in a feed, as a file on disk. */
+  podcastArt: (address: string) => invoke<string>("podcast_art", { address }),
+  /** Reads every followed Podcast; answers how many could not be read. */
+  refreshPodcasts: () => invoke<number>("refresh_podcasts"),
+  followPodcast: (feed: string) => invoke<void>("follow_podcast", { feed }),
+  unfollowPodcast: (feed: string) => invoke<void>("unfollow_podcast", { feed }),
+  /** The new Episodes of one Podcast, or with null of all, are not new any more. */
+  episodesSeen: (feed: string | null) => invoke<void>("episodes_seen", { feed }),
+  episodeNotes: (feed: string, key: string) => invoke<string>("episode_notes", { feed, key }),
+  /** The Source of an Episode; null when it starts to download, see episodes.tsx. */
+  studyEpisode: (feed: string, key: string) => invoke<number | null>("study_episode", { feed, key }),
+  episodeAudioAgain: (sourceId: number) => invoke<void>("episode_audio_again", { sourceId }),
+  episodeDownloads: () => invoke<Downloading[]>("episode_downloads"),
+  stopEpisode: (key: string) => invoke<void>("stop_episode", { key }),
   attachSubtitles: (sourceId: number, paths: string[]) => invoke<void>("attach_subtitles", { sourceId, paths }),
   dictation: (lineId: number, typed: string) => invoke<Dictation>("dictation", { lineId, typed }),
   saveRecording: (lineId: number, webm: number[]) => invoke<Recording>("save_recording", { lineId, webm }),

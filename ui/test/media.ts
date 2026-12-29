@@ -39,6 +39,13 @@ export const media = {
   },
 };
 
+/** The audio of an Episode on the Study screen. */
+export const audio = () => {
+  const a = document.querySelector("audio");
+  if (!a) throw new Error("Không có âm thanh trên màn hình");
+  return a;
+};
+
 /** The video on the Study screen. */
 export const video = () => {
   const v = document.querySelector("video");

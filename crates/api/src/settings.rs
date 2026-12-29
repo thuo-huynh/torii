@@ -64,6 +64,7 @@ const SETTINGS: &[Setting] = &[
     setting("shortcuts", "{}", Check::Shortcuts),
     // Subtitles
     choice("ja_size", "m", &["m", "l", "xl"]),
+    choice("line_align", "left", &["left", "center", "right"]),
     choice("ja_font", "gothic", &["gothic", "mincho"]),
     on_off("default_furigana", "on"),
     on_off("default_roles", "on"),

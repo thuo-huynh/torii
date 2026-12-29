@@ -50,6 +50,11 @@ button.sw.active :is(small,rt,.sw-text){color:inherit}
 .vi-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .vi-line p{font-size:21px;font-weight:500;letter-spacing:-.012em;line-height:1.35}
 .vi-line .icon-btn{color:var(--mute)}
+/* Where the current Line and its translation stand, from Settings. The Words keep 5px of their own on each side. */
+:root[data-line-align="center"] :is(.stage-line,.vi-line,.vi-edit){justify-content:center;text-align:center}
+:root[data-line-align="center"] .stage-line{margin-inline:-5px}
+:root[data-line-align="right"] :is(.stage-line,.vi-line,.vi-edit){justify-content:flex-end;text-align:right}
+:root[data-line-align="right"] .stage-line{margin-inline:0 -5px}
 .vi-edit{display:flex;gap:8px;align-items:center}
 .vi-edit .field{flex:1;min-width:0}
 .secret b{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.25}

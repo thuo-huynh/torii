@@ -14,12 +14,22 @@ export const SETTINGS_TABS = {
 } as const;
 export type SettingsTab = keyof typeof SETTINGS_TABS;
 
-export type Route = { name: "home" } | { name: "library" } | { name: "study"; id: number; line?: number } | { name: "review" } | { name: "words"; id?: number } | { name: "theme"; id: string } | { name: "settings"; tab: SettingsTab };
+export type Route = { name: "home" } | { name: "library" } | { name: "study"; id: number; line?: number } | { name: "review" } | { name: "words"; id?: number } | { name: "podcasts"; feed?: string } | { name: "theme"; id: string } | { name: "settings"; tab: SettingsTab };
+
+/** An address broken by hand must not take the app down. */
+const decode = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return undefined;
+  }
+};
 
 export function parseRoute(hash: string): Route {
   const [, name, id, line] = hash.replace(/^#/, "").split("/");
   if (name === "study" && Number(id) > 0) return { name: "study", id: Number(id), line: Number(line) > 0 ? Number(line) : undefined };
   if (name === "words") return { name, id: Number(id) > 0 ? Number(id) : undefined };
+  if (name === "podcasts") return { name, feed: id ? decode(id) : undefined };
   if (name === "theme") return { name, id: id || "new" };
   if (name === "review" || name === "library") return { name };
   if (name === "settings") return { name, tab: id in SETTINGS_TABS ? (id as SettingsTab) : "look" };
@@ -27,7 +37,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export const href = (r: Route) =>
-  r.name === "study" ? `#/study/${r.id}${r.line ? `/${r.line}` : ""}` : r.name === "settings" ? `#/settings/${r.tab}` : r.name === "theme" ? `#/theme/${r.id}` : r.name === "words" && r.id ? `#/words/${r.id}` : `#/${r.name}`;
+  r.name === "study" ? `#/study/${r.id}${r.line ? `/${r.line}` : ""}` : r.name === "settings" ? `#/settings/${r.tab}` : r.name === "theme" ? `#/theme/${r.id}` : r.name === "words" && r.id ? `#/words/${r.id}` : r.name === "podcasts" && r.feed ? `#/podcasts/${encodeURIComponent(r.feed)}` : `#/${r.name}`;
 export const go = (r: Route) => {
   // Asked for the Line or word this address already names, after moving away from it: go there again.
   if (location.hash === href(r) && (r.name === "study" || r.name === "words")) {
@@ -49,9 +59,10 @@ export function useRoute(): Route {
 
 // ---------- toast ----------
 
-/** `gone` runs when the message leaves without the learner having taken it back. */
-type Toast = (text: string, undo?: () => void, gone?: () => void) => void;
-type ToastMsg = { text: string; undo?: () => void; id: number };
+/** `gone` runs when the message leaves without the learner having taken it back. `button` names
+ *  what `undo` does when it is something else. */
+type Toast = (text: string, undo?: () => void, gone?: () => void, button?: string) => void;
+type ToastMsg = { text: string; undo?: () => void; button: string; id: number };
 const ToastCtx = createContext<Toast>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
@@ -59,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [msg, setMsg] = useState<ToastMsg | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const leaving = useRef<(() => void) | undefined>(undefined);
-  const show = useCallback<Toast>((text, undo, gone) => {
+  const show = useCallback<Toast>((text, undo, gone, button = "Hoàn tác") => {
     const leave = () => {
       window.clearTimeout(timer.current);
       const last = leaving.current;
@@ -68,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
     leave();
     leaving.current = gone;
-    setMsg({ text, undo, id: Date.now() });
+    setMsg({ text, undo, button, id: Date.now() });
     timer.current = window.setTimeout(
       () => {
         setMsg(null);
@@ -93,7 +104,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 setMsg(null);
               }}
             >
-              Hoàn tác
+              {msg.button}
             </button>
           )}
         </div>

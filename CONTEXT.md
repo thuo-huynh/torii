@@ -7,19 +7,31 @@ A desktop app for one person to learn Japanese from material they already want t
 ### Material
 
 **Source**:
-One piece of material the learner brings in: a YouTube link, a local video file with optional subtitle files, a PDF, or pasted text.
+One piece of material the learner brings in: a YouTube link, a local video file with optional subtitle files, a podcast Episode, a PDF, or pasted text.
 _Avoid_: Video, lesson, item, document (when meaning any kind)
 
 **Library**:
 All Sources the learner has brought in, with their study progress.
 _Avoid_: Collection, playlist
 
+**Podcast**:
+A spoken series the learner can open or follow, known by the address of its feed. It is not itself a Source.
+_Avoid_: Show, channel, series
+
+**Episode**:
+One part of a Podcast. It becomes a Source only when the learner chooses to study it.
+_Avoid_: Track, item, lesson
+
+**Follow**:
+To keep a Podcast in the app and be shown its new Episodes. Unfollowing never removes a Source.
+_Avoid_: Subscribe, save (that is for words)
+
 **Line**:
-One Japanese sentence or subtitle cue inside a Source, with its timing (for video) or position (for documents). The unit of study.
+One Japanese sentence or subtitle cue inside a Source, with its timing (for video and podcasts) or position (for documents). The unit of study.
 _Avoid_: Sentence, cue, subtitle (when meaning the unit)
 
 **Track**:
-The full set of Lines in one language for a Source, together with where it came from (existing captions, the learner's subtitle file, or generated).
+The full set of Lines in one language for a Source, together with where it came from (existing captions, the Podcast's own transcript, the learner's subtitle file, or generated).
 _Avoid_: Subtitle file, transcript
 
 **Playable copy**:

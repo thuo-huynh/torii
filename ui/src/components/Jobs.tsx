@@ -122,7 +122,7 @@ export function JobBar({ kind, job, onCancel }: { kind: JobKind; job: JobState; 
       : kind === "captions"
       ? job.total
         ? `Đang tạo phụ đề · ${fmtTime(job.done)} / ${fmtTime(job.total)}`
-        : "Đang đọc âm thanh của video…"
+        : "Đang đọc âm thanh…"
       : job.total
         ? `Đang dịch máy · ${job.done} / ${job.total} câu`
         : "Đang tải mô hình dịch…";

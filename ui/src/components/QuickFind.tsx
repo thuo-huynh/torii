@@ -26,6 +26,7 @@ interface Group {
 const PAGES: [string, IconName, Route][] = [
   ["Trang chủ", "home", { name: "home" }],
   ["Thư viện", "shelf", { name: "library" }],
+  ["Podcast", "podcast", { name: "podcasts" }],
   ["Từ đã lưu", "bookmark", { name: "words" }],
   ["Ôn tập", "review", { name: "review" }],
   ...(Object.keys(SETTINGS_TABS) as SettingsTab[]).map((tab): [string, IconName, Route] => [`Cài đặt, ${SETTINGS_TABS[tab]}`, "gear", { name: "settings", tab }]),

@@ -1,0 +1,37 @@
+/* ---------- the Podcast screens ---------- */
+.cover.square{aspect-ratio:1;width:100%}
+.shows{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:26px 20px;margin:0;padding:18px 0 0;list-style:none}
+.show{display:flex;flex-direction:column;gap:6px;text-decoration:none}
+.show .cover{margin-bottom:6px;border-radius:var(--r-m)}
+.show b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45}
+.show:hover b{color:var(--accent-text)}
+.new-mark{align-self:flex-start;padding:1px 9px;margin-right:8px;border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600}
+.has-text{margin-left:10px;padding:1px 9px;border:1px solid var(--edge);border-radius:var(--r-full);font-size:13px;white-space:nowrap}
+
+.show-head{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.show-head .cover{width:216px;border-radius:var(--r-m);box-shadow:var(--shadow)}
+.show-what{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.show-what h1{overflow-wrap:anywhere}
+.show-about{max-height:7.8em;max-width:70ch;overflow:auto;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.show-about:empty{display:none}
+
+.episodes{margin:0;padding:0;list-style:none}
+/* A feed can have two thousand: the window lays out only those in view. */
+.episode{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:var(--line-pad) 2px;min-height:var(--row-h,64px);border-bottom:1px solid var(--hair);content-visibility:auto;contain-intrinsic-size:auto 76px}
+.episode .small-art{width:56px;flex:none}
+.episode .small-art .ico{width:24px;height:24px}
+.episode-what{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.episode-what b{line-height:1.45;overflow-wrap:anywhere}
+.episode .acts{align-items:center}
+.episode .job-bar,.episode .model-offer{flex:1 1 100%;margin:0}
+.episode .field-err{flex:1 1 100%;margin:0}
+.only-video{padding:0 12px}
+.episode-notes{flex:1 1 100%;max-width:75ch;max-height:320px;margin:0;overflow:auto;color:var(--mute);line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}
+
+/* ---------- an Episode in Study: the whole picture, over a blur of itself ---------- */
+.episode-art{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;cursor:pointer}
+.episode-art .behind{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(38px) brightness(.55)}
+.episode-art .cover{position:relative;width:auto;height:min(88%,520px);border-radius:var(--r-m);box-shadow:var(--shadow)}
+.episode-art .cover img{object-fit:contain}
+.is-mini .episode-art .cover{height:100%;border-radius:0}
+.player .episode-art+.in-the-way{background:color-mix(in srgb,var(--surface) 90%,transparent)}

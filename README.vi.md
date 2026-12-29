@@ -21,6 +21,7 @@
 ## Tính năng
 
 - **Link YouTube**: video phát bằng trình phát của YouTube ngay trong app, câu chạy theo video. Phụ đề Nhật lấy từ YouTube (ưu tiên phụ đề do người đăng làm, không có thì dùng phụ đề tự động), có phụ đề Việt thì lấy luôn. Video không có phụ đề Nhật thì app tự làm: chỉ lấy phần âm thanh (không tải video), mô hình tạo phụ đề nghe và viết câu ngay trên máy, Hy-MT2 dịch sang tiếng Việt, xong thì xoá âm thanh. Lần đầu app hỏi một lần để tải hai mô hình.
+- **Podcast**: tìm podcast tiếng Nhật theo tên hoặc dán link RSS, theo dõi podcast bạn thích, rồi bấm *Học* ở một tập. App tải âm thanh, dùng lời thoại trong feed nếu có mốc thời gian (không có thì mô hình tự nghe và viết câu ngay trên máy), rồi mở trong màn học quen thuộc. Âm thanh nằm lại trên máy tới khi bạn xoá tập đó, nên học được khi không có mạng.
 - **PDF chữ ngang**: trang gốc bên trái, câu bên phải. PDF chữ dọc và PDF ảnh scan chưa hỗ trợ, app sẽ báo rõ.
 - **Văn bản dán vào**: dán đoạn văn tiếng Nhật bất kỳ, app tách câu và mở trong màn đọc.
 - **Học từng câu**: câu chạy theo video, bấm câu để nhảy tới, lặp câu, chỉnh tốc độ, chỉnh lệch phụ đề từng 0,1 giây.

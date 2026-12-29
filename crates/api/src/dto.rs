@@ -14,6 +14,7 @@ pub enum KindDto {
     Youtube,
     Pdf,
     Text,
+    Podcast,
 }
 
 impl From<SourceKind> for KindDto {
@@ -23,6 +24,7 @@ impl From<SourceKind> for KindDto {
             SourceKind::Youtube => KindDto::Youtube,
             SourceKind::Pdf => KindDto::Pdf,
             SourceKind::Text => KindDto::Text,
+            SourceKind::Podcast => KindDto::Podcast,
         }
     }
 }
@@ -33,6 +35,8 @@ pub enum OriginDto {
     Embedded,
     File,
     Youtube,
+    /// The transcript a podcast feed links to.
+    Feed,
     /// Made from speech on this computer. Whisper was the first Model to do it.
     Whisper,
     Machine,
@@ -44,6 +48,7 @@ impl From<TrackOrigin> for OriginDto {
             TrackOrigin::Embedded => OriginDto::Embedded,
             TrackOrigin::File => OriginDto::File,
             TrackOrigin::Youtube => OriginDto::Youtube,
+            TrackOrigin::Feed => OriginDto::Feed,
             TrackOrigin::Whisper => OriginDto::Whisper,
             TrackOrigin::Machine => OriginDto::Machine,
         }
@@ -118,6 +123,12 @@ pub struct SourceDto {
     pub progress_line_id: Option<i64>,
     pub ja_origin: Option<OriginDto>,
     pub vi_origin: Option<OriginDto>,
+    /// Name of the Podcast an Episode is from.
+    pub podcast: Option<String>,
+    /// A picture on disk, once there is one.
+    pub cover: Option<String>,
+    /// True when the app no longer has the Episode's audio and has to download it again.
+    pub audio_missing: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -316,8 +327,93 @@ pub struct CaptionJob {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptionMedia {
-    /// A video file on this computer.
+    /// A video on this computer, or an Episode's audio.
     File(String),
     /// A YouTube video id; only its audio stream is fetched.
     Youtube(String),
+}
+
+/// One Podcast with its Episodes, newest first.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PodcastDto {
+    /// Address of its feed, which is what names it.
+    pub feed: String,
+    pub title: String,
+    pub author: String,
+    /// Address of its picture; see [`crate::podcast_art`].
+    pub art: Option<String>,
+    pub about: String,
+    pub followed: bool,
+    /// When a followed Podcast was last read.
+    pub read_at: Option<DateTime<Utc>>,
+    pub episodes: Vec<EpisodeDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EpisodeDto {
+    pub key: String,
+    pub title: String,
+    pub duration_ms: Option<u64>,
+    pub published_at: Option<DateTime<Utc>>,
+    /// False when it is only a video.
+    pub has_audio: bool,
+    /// The feed links to a transcript that may have times.
+    pub has_transcript: bool,
+    pub is_new: bool,
+    /// Its Source, once the learner studies it.
+    pub source_id: Option<i64>,
+}
+
+/// A new Episode, with the Podcast it is from.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewEpisodeDto {
+    pub feed: String,
+    pub podcast: String,
+    pub art: Option<String>,
+    #[serde(flatten)]
+    pub episode: EpisodeDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowedDto {
+    pub feed: String,
+    pub title: String,
+    pub author: String,
+    pub art: Option<String>,
+    pub read_at: DateTime<Utc>,
+    pub new_count: usize,
+}
+
+/// What the Podcast screen shows without the network.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PodcastsDto {
+    pub followed: Vec<FollowedDto>,
+    pub new_episodes: Vec<NewEpisodeDto>,
+    pub starters: Vec<StarterDto>,
+}
+
+/// A Podcast Torii suggests to somebody who has none yet.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarterDto {
+    pub feed: String,
+    pub title: String,
+    pub art: Option<String>,
+    /// Who it suits, in Vietnamese.
+    pub why: String,
+}
+
+/// A Podcast found by name.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundPodcastDto {
+    pub feed: String,
+    pub title: String,
+    pub author: String,
+    pub art: Option<String>,
 }

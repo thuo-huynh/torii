@@ -1,6 +1,6 @@
 // Mirrors crates/api/src/dto.rs (serde camelCase).
-export type Kind = "localVideo" | "youtube" | "pdf" | "text";
-export type Origin = "embedded" | "file" | "youtube" | "whisper" | "machine";
+export type Kind = "localVideo" | "youtube" | "pdf" | "text" | "podcast";
+export type Origin = "embedded" | "file" | "youtube" | "feed" | "whisper" | "machine";
 export type Role = "subject" | "verb" | "setPhrase" | "particle";
 export type MiniStyle = "strip" | "square" | "wide";
 export type Grade = "Again" | "Hard" | "Good" | "Easy";
@@ -62,6 +62,12 @@ export interface Source {
   progressLineId: number | null;
   jaOrigin: Origin | null;
   viOrigin: Origin | null;
+  /** Name of the Podcast an Episode is from. */
+  podcast: string | null;
+  /** A picture on disk, once there is one. */
+  cover: string | null;
+  /** The app no longer has the Episode's audio and has to download it again. */
+  audioMissing: boolean;
 }
 
 /** Without `hasWords` the app cannot split Lines yet, and their `words` are empty. */
@@ -114,7 +120,7 @@ export interface DataInfo { dataDir: string; version: string }
 export type Settings = Record<
   | "theme" | "theme_night" | "theme_day" | "own_themes" | "accent" | "accent_color"
   | "glow" | "glow_motion" | "glow_lap" | "edge_light" | "radius" | "timeline" | "ui_scale" | "ui_font" | "compact_list" | "sidebar" | "shortcuts"
-  | "ja_size" | "ja_font" | "default_furigana" | "default_roles" | "default_view" | "auto_translate"
+  | "ja_size" | "line_align" | "ja_font" | "default_furigana" | "default_roles" | "default_view" | "auto_translate"
   | "speed" | "loops" | "pause_on_lookup" | "pause_after_line" | "hide_unheard" | "voice" | "daily_cards" | "autoplay_example"
   | "reminder" | "reminder_time" | "tray" | "autostart" | "mini_on_top" | "mini_style",
   string
@@ -149,4 +155,52 @@ export interface AutoDownload {
   /** With "noSpace": bytes to free. */
   shortBy: number;
   error: string | null;
+}
+
+/** An Episode in a feed. It has a `sourceId` once the learner studies it. */
+export interface Episode {
+  key: string;
+  title: string;
+  durationMs: number | null;
+  publishedAt: string | null;
+  /** False when it is only a video. */
+  hasAudio: boolean;
+  /** The feed links to a transcript that may have times. */
+  hasTranscript: boolean;
+  isNew: boolean;
+  sourceId: number | null;
+}
+
+/** One Podcast; `feed`, the address of its feed, is what names it. `art` is an address too. */
+export interface Podcast {
+  feed: string;
+  title: string;
+  author: string;
+  art: string | null;
+  about: string;
+  followed: boolean;
+  /** When a followed Podcast was last read. */
+  readAt: string | null;
+  episodes: Episode[];
+}
+
+/** What the Podcast screen shows without the network. */
+export interface Podcasts {
+  followed: { feed: string; title: string; author: string; art: string | null; readAt: string; newCount: number }[];
+  newEpisodes: (Episode & { feed: string; podcast: string; art: string | null })[];
+  starters: { feed: string; title: string; art: string | null; why: string }[];
+}
+
+export interface FoundPodcast { feed: string; title: string; author: string; art: string | null }
+
+/** An Episode waiting for its download or in the middle of it. */
+export interface Downloading {
+  key: string;
+  title: string;
+  /** The Source that gets its audio back, if it had one before. */
+  sourceId: number | null;
+  running: boolean;
+  done: number;
+  /** 0 when the server does not say. */
+  total: number;
 }

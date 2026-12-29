@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { MediaCtl } from "../playback";
 
-export function videoCtl(v: HTMLVideoElement): MediaCtl {
+export function videoCtl(v: HTMLMediaElement): MediaCtl {
   return {
     time: () => v.currentTime * 1000,
     paused: () => v.paused,

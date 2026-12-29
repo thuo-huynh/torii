@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/store", "crates/dict", "crates/media", "crates/api",
-    "crates/doc", "crates/youtube", "crates/models", "crates/voice", "crates/speech", "crates/translate", "app"]
+    "crates/doc", "crates/youtube", "crates/podcast", "crates/models", "crates/voice", "crates/speech", "crates/translate", "app"]
 
 [workspace.package]
 edition = "2024"
-version = "0.10.0"
+version = "0.11.0"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
 
 [workspace.dependencies]

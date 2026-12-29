@@ -20,6 +20,7 @@ use tauri_plugin_opener::OpenerExt;
 mod desktop;
 mod installer_look;
 mod log;
+mod podcasts;
 use log::Step;
 
 type Res<T> = Result<T, ApiError>;
@@ -69,6 +70,8 @@ struct App {
     full_place: Mutex<Option<FullPlace>>,
     /// Cancel flag of each running Job, by (kind, Source).
     jobs: Arc<Mutex<HashMap<JobKey, Arc<AtomicBool>>>>,
+    /// Episodes being downloaded, one after another.
+    episodes: podcasts::Queue,
 }
 
 /// A Job kind ("captions", "translate", "convert") and its Source.
@@ -174,12 +177,12 @@ fn ytdlp(paths: &Paths, models: &Models) -> Res<Option<fukikae_api::YtDlp>> {
     Ok(Some(fukikae_api::YtDlp { exe: copy, ffmpeg_dir }))
 }
 
-/// Lets the webview load one video or PDF file. Only those extensions, so a crafted backup
+/// Lets the webview load one video, Episode or PDF file. Only those extensions, so a crafted backup
 /// cannot open other files to the asset protocol.
 fn allow_media(app: &AppHandle, path: &str) {
     let p = Path::new(path);
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    if import::VIDEO_EXTS.contains(&ext.as_str()) || ext == "pdf" {
+    if import::VIDEO_EXTS.contains(&ext.as_str()) || fukikae_api::AUDIO_EXTS.contains(&ext.as_str()) || ext == "pdf" {
         let _ = app.asset_protocol_scope().allow_file(p);
     }
 }
@@ -261,7 +264,8 @@ fn recordings(handle: AppHandle, app: State<App>, line_id: i64) -> Res<Vec<fukik
 }
 
 #[tauri::command(async)]
-fn delete_source(app: State<App>, id: i64) -> Res<()> {
+fn delete_source(handle: AppHandle, app: State<App>, id: i64) -> Res<()> {
+    podcasts::stop_for_source(&handle, id);
     for ((_, source), cancel) in app.jobs.lock().unwrap_or_else(|p| p.into_inner()).iter() {
         if *source == id {
             cancel.store(true, Ordering::SeqCst);
@@ -1177,7 +1181,9 @@ pub fn run() {
                 engines: Arc::default(),
                 full_place: Mutex::default(),
                 jobs: Arc::default(),
+                episodes: podcasts::Queue::default(),
             });
+            podcasts::keep_up(app.handle().clone());
             let handle = app.handle().clone();
             std::thread::spawn(move || auto_download(handle, models, downloads, auto, woken));
             desktop::start(app.handle());
@@ -1241,6 +1247,20 @@ pub fn run() {
             voices,
             cover_color,
             desktop::follow_windows,
+            podcasts::podcasts,
+            podcasts::podcast,
+            podcasts::read_podcast,
+            podcasts::search_podcasts,
+            podcasts::podcast_art,
+            podcasts::refresh_podcasts,
+            podcasts::follow_podcast,
+            podcasts::unfollow_podcast,
+            podcasts::episodes_seen,
+            podcasts::episode_notes,
+            podcasts::study_episode,
+            podcasts::episode_audio_again,
+            podcasts::episode_downloads,
+            podcasts::stop_episode,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Torii")

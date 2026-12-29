@@ -20,8 +20,10 @@ mod search;
 mod settings;
 mod themes;
 mod dto;
+mod podcasts;
 
 pub use dto::*;
+pub use podcasts::*;
 pub use search::*;
 pub use fukikae_core::review::Grade;
 pub use fukikae_youtube::ytdlp::YtDlp;
@@ -69,7 +71,33 @@ pub enum ApiError {
     /// A sentence for the learner, already in Vietnamese.
     #[error("{0}")]
     Busy(String),
-    #[error("Chỉ tạo phụ đề được cho video.")]
+    #[error("Link này không mở được. Dán link RSS của podcast, bắt đầu bằng https:// hoặc http://.")]
+    PodcastLink,
+    #[error("Link này không phải RSS của podcast. Trang giới thiệu podcast thường có nút RSS, hãy chép link ở nút đó.")]
+    NotAPodcast,
+    #[error("Podcast này chưa có tập nào.")]
+    PodcastEmpty,
+    #[error("Podcast này quá lớn nên Torii không đọc được.")]
+    PodcastTooLarge,
+    #[error("Không kết nối được tới podcast. Kiểm tra mạng rồi thử lại.")]
+    PodcastOffline,
+    #[error("Máy chủ của podcast trả lời quá chậm. Thử lại sau ít phút.")]
+    PodcastTimeout,
+    #[error("Máy chủ của podcast từ chối (mã {0}). Link có thể đã đổi hoặc cần đăng nhập.")]
+    PodcastRefused(u16),
+    #[error("Danh bạ Apple Podcasts chưa trả lời được. Thử lại sau ít phút, hoặc dán link RSS.")]
+    Directory,
+    #[error("Không tải được âm thanh: mạng bị ngắt. Bấm Thử lại để tải lại.")]
+    AudioOffline,
+    #[error("Không tải được âm thanh: máy chủ từ chối (mã {0}).")]
+    AudioRefused(u16),
+    #[error("File của tập này không phải âm thanh mà Torii phát được.")]
+    NotAudio,
+    #[error("Ổ đĩa đã đầy nên chưa tải được tập này. Dọn bớt chỗ trống rồi thử lại.")]
+    DiskFull,
+    #[error("Âm thanh của tập này không còn trên máy. Mở tập này và bấm Tải lại âm thanh.")]
+    AudioMissing,
+    #[error("Chỉ tạo phụ đề được cho video và podcast.")]
     CaptionsNeedVideo,
     #[error("Đã dừng.")]
     Cancelled,
@@ -125,6 +153,8 @@ pub struct Api {
     /// Splits Lines into Words; `None` until UniDic is downloaded.
     analyzer: Option<Analyzer>,
     covers: std::path::PathBuf,
+    /// Podcasts opened since the start that the learner does not follow.
+    opened: Opened,
 }
 
 impl Api {
@@ -133,7 +163,8 @@ impl Api {
     pub fn open(data_dir: &Path) -> Result<Api> {
         std::fs::create_dir_all(data_dir).map_err(|e| ApiError::File { path: data_dir.display().to_string(), reason: e.to_string() })?;
         let store = Store::open(&data_dir.join("fukikae.sqlite"))?;
-        Ok(Api { data_dir: data_dir.to_path_buf(), store, dict: None, analyzer: None, covers: std::env::temp_dir().join("fukikae-covers") })
+        podcasts::sweep(data_dir);
+        Ok(Api { data_dir: data_dir.to_path_buf(), store, dict: None, analyzer: None, covers: std::env::temp_dir().join("fukikae-covers"), opened: Opened::default() })
     }
 
     pub fn load_dictionary(&mut self, file: &Path) -> Result<()> {
@@ -264,6 +295,10 @@ impl Api {
         match (src.kind, src.media_path) {
             (SourceKind::LocalVideo, Some(path)) => Ok(CaptionMedia::File(path)),
             (SourceKind::Youtube, Some(id)) => Ok(CaptionMedia::Youtube(id)),
+            (SourceKind::Podcast, Some(media)) => {
+                let file = self.episode_file(&media);
+                if file.exists() { Ok(CaptionMedia::File(file.display().to_string())) } else { Err(ApiError::AudioMissing) }
+            }
             _ => Err(ApiError::CaptionsNeedVideo),
         }
     }
@@ -308,7 +343,7 @@ impl Api {
 
     /// Whether somebody speaks the Lines of this Source, rather than having written them.
     pub fn is_spoken(&self, source_id: i64) -> Result<bool> {
-        Ok(matches!(self.store.source(source_id)?.kind, SourceKind::LocalVideo | SourceKind::Youtube))
+        Ok(matches!(self.store.source(source_id)?.kind, SourceKind::LocalVideo | SourceKind::Youtube | SourceKind::Podcast))
     }
 
     pub fn add_machine_translation(&self, line_id: i64, text: &str) -> Result<()> {
@@ -336,13 +371,16 @@ impl Api {
             .collect())
     }
 
-    /// Removes a Source, its Recordings' files and the playable copy the app made of its
-    /// video in `media_cache`. The learner's own file and Saved words stay.
+    /// Removes a Source, its Recordings' files, an Episode's audio, and the playable copy the app
+    /// made of a video in `media_cache`. The learner's own file and Saved words stay.
     pub fn delete_source(&self, source_id: i64, media_cache: &Path) -> Result<()> {
         let recordings = self.store.source_recordings(source_id)?;
         let source = self.store.source(source_id)?;
         self.store.delete_source(source_id)?;
         let _ = std::fs::remove_file(self.cover_file(source_id, &source.origin_uri));
+        if let (SourceKind::Podcast, Some(media)) = (source.kind, &source.media_path) {
+            let _ = std::fs::remove_file(self.episode_file(media));
+        }
         // The same video added twice shares one copy.
         if let Some(m) = source.media_path.filter(|m| Path::new(m).starts_with(media_cache))
             && !self.store.media_in_use(&m)?
@@ -416,6 +454,7 @@ impl Api {
     pub fn study(&self, source_id: i64) -> Result<StudyDto> {
         let s = self.store.source(source_id)?;
         let lib = self.store.library()?.into_iter().find(|l| l.id == source_id).ok_or(ApiError::NotFound)?;
+        let media_path = self.media_path(s.kind, s.media_path);
         let lines = self
             .store
             .study_lines(source_id)?
@@ -427,7 +466,10 @@ impl Api {
                 id: s.id,
                 title: s.title,
                 kind: lib.kind.into(),
-                media_path: s.media_path.unwrap_or_default(),
+                audio_missing: s.kind == SourceKind::Podcast && !Path::new(&media_path).exists(),
+                podcast: self.store.episode_origin(source_id)?.map(|o| o.podcast),
+                cover: self.cover(source_id, &s.origin_uri),
+                media_path,
                 duration_ms: s.duration_ms,
                 offset_ms: s.offset_ms,
                 progress_line_id: s.progress_line_id,
@@ -472,7 +514,10 @@ impl Api {
     /// Media and times to play one Line (review "play the original clip").
     pub fn clip(&self, line_id: i64) -> Result<ClipDto> {
         let c = self.store.line_clip(line_id)?;
-        Ok(ClipDto { source_id: c.source_id, media_path: c.media_path.unwrap_or_default(), start_ms: c.start_ms, end_ms: c.end_ms })
+        if c.kind == SourceKind::Podcast && !self.episode_file(c.media_path.as_deref().unwrap_or_default()).exists() {
+            return Err(ApiError::AudioMissing);
+        }
+        Ok(ClipDto { source_id: c.source_id, media_path: self.media_path(c.kind, c.media_path), start_ms: c.start_ms, end_ms: c.end_ms })
     }
 
     pub fn set_progress(&self, source_id: i64, line_id: i64) -> Result<()> {

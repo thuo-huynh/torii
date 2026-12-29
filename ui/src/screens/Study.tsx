@@ -12,6 +12,7 @@ import { StageLine, Translation } from "../components/Stage";
 import { Failed, Loading } from "../components/State";
 import { Timeline } from "../components/Timeline";
 import { useVoice } from "../components/Voice";
+import { useEpisodes } from "../episodes";
 import { Icon } from "../Icons";
 import { fmtTime, isSavedWord, savedKey } from "../lib";
 import { KIND, subsLabel } from "../library";
@@ -65,6 +66,7 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
   const listScroll = useRef(0);
   /** Focus mode and the small window are the same screen drawn differently, so the video never reloads. */
   const [layout, setLayout] = useState<"normal" | "focus" | "mini">("normal");
+  const { shifted, forgetShift } = useEpisodes();
   const pendingUnsave = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
@@ -108,7 +110,7 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
   const wordsReady = useModelReady("words");
   const ffmpegReady = useModelReady("ffmpeg");
   const ytdlpReady = useModelReady("ytdlp");
-  const audioReady = ffmpegReady && (kind !== "youtube" || ytdlpReady);
+  const audioReady = ffmpegReady && !data?.source.audioMissing && (kind !== "youtube" || ytdlpReady);
   // Paste a link and everything happens, each step once per visit.
   const autoCaptions = useRef(false);
   const autoTranslate = useRef(false);
@@ -362,7 +364,7 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
             <div>
               <h1 lang="ja">{src.title}</h1>
               <p className="muted" title={subsLabel(src)}>
-                {place} · {KIND[kind].label}
+                {place} · {src.podcast ?? KIND[kind].label}
                 {line.page != null && ` · trang ${line.page}`}
               </p>
             </div>
@@ -510,12 +512,33 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
                 </div>
               )}
               {offer && noVi > 0 && mtReady === false && <ModelOffer id="translation" what="mô hình dịch máy để dịch các câu chưa có tiếng Việt" />}
-              {offer && !doc && src.jaOrigin === "whisper" && (
+              {offer && !doc && src.jaOrigin === "whisper" && !src.audioMissing && (
                 <div className="offer">
                   <span className="small">Phụ đề này do Torii tự nghe và tạo. Nếu còn sai nhiều hoặc lần trước bị dừng giữa chừng, bạn có thể tạo lại.</span>
                   <button className="btn btn-quiet sm" type="button" onClick={captions.start}>
                     <Icon name="wave" /> Tạo lại
                   </button>
+                </div>
+              )}
+              {offer && src.jaOrigin === "feed" && !src.audioMissing && (
+                <div className="offer">
+                  <span className="small">Đây là lời thoại của podcast. Nếu lệch với âm thanh, chỉnh ở mục Lệch bên dưới, hoặc để Torii tự nghe và tạo phụ đề.</span>
+                  <button className="btn btn-quiet sm" type="button" onClick={captions.start}>
+                    <Icon name="wave" /> Tự tạo
+                  </button>
+                </div>
+              )}
+              {shifted.has(id) && (
+                <div className="offer" role="status">
+                  <span className="small">Âm thanh vừa tải lại dài khác lần trước, có thể vì quảng cáo đã đổi, nên lời thoại có thể lệch. Chỉnh ở mục Lệch bên dưới, hoặc tạo lại phụ đề.</span>
+                  <button className="btn btn-quiet sm" type="button" onClick={() => forgetShift(id)}>
+                    Đã hiểu
+                  </button>
+                  {offer && src.jaOrigin !== "feed" && src.jaOrigin !== "whisper" && (
+                    <button className="btn btn-quiet sm" type="button" onClick={captions.start}>
+                      <Icon name="wave" /> Tạo lại
+                    </button>
+                  )}
                 </div>
               )}
               {lines.some((l) => l.vi?.machine) && view !== "jp" && (
@@ -564,7 +587,7 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
                 </button>
               </>
             )}
-            {!doc && layout !== "mini" && (
+            {!doc && kind !== "podcast" && layout !== "mini" && (
               <button className="icon-btn" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" onClick={() => ctl.current?.fullscreen()}>
                 <Icon name="full" />
               </button>

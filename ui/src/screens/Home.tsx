@@ -16,7 +16,7 @@ function Welcome({ importer }: { importer: Importer }) {
     <main className="page welcome">
       <h1>Học tiếng Nhật từ thứ bạn thích xem</h1>
       <p className="lead">
-        Đưa vào một video, một file PDF hay một đoạn văn. Torii tách từng câu, thêm furigana, dịch sang tiếng Việt và giữ lại những từ bạn muốn nhớ.
+        Đưa vào một video, một tập podcast, một file PDF hay một đoạn văn. Torii tách từng câu, thêm furigana, dịch sang tiếng Việt và giữ lại những từ bạn muốn nhớ.
       </p>
       <AddSource importer={importer} />
       <p className="muted">Hoặc kéo thả video kèm phụ đề .srt, .ass, .vtt vào cửa sổ này. Video chưa có phụ đề tiếng Nhật thì app tự nghe và tạo.</p>
@@ -44,7 +44,7 @@ function Continue({ data }: { data: HomeData }) {
   const last = data.library[0];
   const line = data.current;
   const started = last.lastStudiedAt !== null;
-  const video = last.kind === "localVideo" || last.kind === "youtube";
+  const timed = last.kind !== "pdf" && last.kind !== "text";
   return (
     <section className="hero" aria-label={started ? "Học tiếp" : "Bài mới nhất"}>
       {last.cover && <Cover item={last} className="hero-cover" />}
@@ -74,7 +74,7 @@ function Continue({ data }: { data: HomeData }) {
           <b lang="ja">{last.title}</b>
           <span className="muted small">
             {started
-              ? `Câu ${(last.progressIdx ?? 0) + 1} / ${last.lineCount}${video && line ? `, dừng ở ${fmtTime(line.startMs)}` : ""}, đã học ${percent(last)}%`
+              ? `Câu ${(last.progressIdx ?? 0) + 1} / ${last.lineCount}${timed && line ? `, dừng ở ${fmtTime(line.startMs)}` : ""}, đã học ${percent(last)}%`
               : `${last.lineCount} câu`}
           </span>
         </span>

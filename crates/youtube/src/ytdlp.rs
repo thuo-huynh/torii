@@ -51,6 +51,76 @@ pub fn pick_tracks(info: &str) -> Result<Picked, YtError> {
     })
 }
 
+/// A playlist, or a channel's page of videos, as YouTube lists it: nothing is known of the videos'
+/// captions.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listing {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub channel: Option<String>,
+    pub channel_id: Option<String>,
+    /// The channel's `@name`.
+    pub uploader_id: Option<String>,
+    pub avatar: Option<String>,
+    /// How many videos the whole list has, when YouTube says so.
+    pub total: Option<usize>,
+    /// How many entries came back, also those that are not in `videos`: fewer than asked for is the
+    /// end of the list.
+    pub read: usize,
+    /// In the list's order, without those deleted or made private.
+    pub videos: Vec<ListedVideo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedVideo {
+    pub id: String,
+    pub title: String,
+    pub duration_ms: Option<u64>,
+    /// Seconds since 1970, and only about right: YouTube says "3 weeks ago".
+    pub timestamp: Option<i64>,
+    /// `subscriber_only` for members of the channel; usually nothing.
+    pub availability: Option<String>,
+    /// `is_live`, `is_upcoming` or `was_live`; nothing for an ordinary video.
+    pub live_status: Option<String>,
+}
+
+/// Reads `yt-dlp --flat-playlist -J` output.
+pub fn parse_listing(info: &str) -> Result<Listing, YtError> {
+    let v: Value = serde_json::from_str(info).map_err(|e| YtError::Changed(e.to_string()))?;
+    let entries = v["entries"].as_array().ok_or_else(|| YtError::Changed("no list of videos".into()))?;
+    let text = |v: &Value| v.as_str().filter(|t| !t.is_empty()).map(str::to_string);
+    let videos = entries
+        .iter()
+        .filter_map(|e| {
+            let title = text(&e["title"])?;
+            // yt-dlp's own words for a video that is gone. The language asked for does not change them.
+            let gone = ["[Private video]", "[Deleted video]"].contains(&title.as_str());
+            Some(ListedVideo {
+                id: text(&e["id"]).filter(|_| !gone)?,
+                title,
+                duration_ms: e["duration"].as_f64().map(|s| (s * 1000.0) as u64),
+                timestamp: e["timestamp"].as_i64(),
+                availability: text(&e["availability"]),
+                live_status: text(&e["live_status"]),
+            })
+        })
+        .collect();
+    let avatar = v["thumbnails"].as_array().and_then(|all| all.iter().find(|t| t["id"] == "avatar_uncropped"));
+    Ok(Listing {
+        id: text(&v["id"]).unwrap_or_default(),
+        title: text(&v["title"]).unwrap_or_default(),
+        description: text(&v["description"]).unwrap_or_default(),
+        channel: text(&v["channel"]),
+        channel_id: text(&v["channel_id"]),
+        uploader_id: text(&v["uploader_id"]),
+        avatar: avatar.and_then(|t| text(&t["url"])),
+        total: v["playlist_count"].as_u64().map(|n| n as usize),
+        read: entries.len(),
+        videos,
+    })
+}
+
 /// One yt-dlp progress line, as printed by our `--progress-template`: bytes done and total.
 pub fn parse_progress(line: &str) -> Option<(u64, u64)> {
     let mut it = line.strip_prefix("FKP ")?.split_whitespace();
@@ -136,12 +206,29 @@ impl YtDlp {
         }
     }
 
+    /// What yt-dlp says about a search page of YouTube, as JSON.
+    pub(crate) fn search_page(&self, url: &str, most: usize) -> Result<String, YtError> {
+        let mut c = self.command();
+        c.args(["--flat-playlist", "-J", "-I", &format!("1:{most}"), "--extractor-args", "youtube:lang=ja", "--", url]);
+        self.run(c, &mut |_| {}, &AtomicBool::new(false))
+    }
+
     /// Updates yt-dlp in place (`-U`), so a fix for a YouTube change reaches the learner.
     pub fn update(&self) -> Result<(), YtError> {
         let mut c = Command::new(&self.exe);
         c.args(["--ignore-config", "-U"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         no_window(&mut c);
         self.run(c, &mut |_| {}, &AtomicBool::new(false)).map(|_| ())
+    }
+
+    /// The videos `first` to `last` (from 1) of the playlist or channel page at `url`, in one run.
+    pub fn list(&self, url: &str, first: usize, last: usize) -> Result<Listing, YtError> {
+        let mut c = self.command();
+        // Asking in Japanese keeps the titles as their makers wrote them, not translated by a machine.
+        c.args(["--yes-playlist", "--flat-playlist", "-J", "-I", &format!("{first}:{last}")])
+            .args(["--extractor-args", "youtube:lang=ja", "--extractor-args", "youtubetab:approximate_date"])
+            .args(["--", url]);
+        parse_listing(&self.run(c, &mut |_| {}, &AtomicBool::new(false))?)
     }
 
     /// Title, length and Japanese (and Vietnamese) captions, written to `work` and read back.

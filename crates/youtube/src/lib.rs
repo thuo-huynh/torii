@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use fukikae_core::subtitle::Cue;
 
+pub mod channel;
 pub mod ytdlp;
 use serde_json::{json, Value};
 
@@ -23,6 +24,9 @@ pub enum YtError {
     /// The response no longer has the shape this adapter knows.
     #[error("unexpected response: {0}")]
     Changed(String),
+    /// There is no such channel, or it has no videos.
+    #[error("nothing there: {0}")]
+    Missing(String),
     #[error("cancelled")]
     Cancelled,
     #[error("disk: {0}")]
@@ -102,6 +106,20 @@ pub fn video_id(input: &str) -> Option<String> {
         _ => None,
     }?;
     valid(id).then(|| id.to_string())
+}
+
+/// The id in the `list=` of a YouTube link: a playlist's page, or a video opened from a playlist.
+pub fn playlist_id(input: &str) -> Option<String> {
+    let s = input.trim();
+    let rest = s.strip_prefix("https://").or_else(|| s.strip_prefix("http://")).unwrap_or(s);
+    let (host, path) = rest.split_once('/')?;
+    let host = host.strip_prefix("www.").or_else(|| host.strip_prefix("m.")).unwrap_or(host);
+    if !["youtube.com", "music.youtube.com", "youtu.be"].contains(&host) {
+        return None;
+    }
+    let query = path.split_once('?')?.1.split('#').next()?;
+    let id = query.split('&').find_map(|kv| kv.strip_prefix("list="))?;
+    (id.len() >= 2 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then(|| id.to_string())
 }
 
 /// `visitorData` from a watch page; InnerTube refuses most requests without it.

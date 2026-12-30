@@ -40,7 +40,7 @@ const usual: Record<string, Answer> = {
   podcasts: { followed: [], newEpisodes: [], starters: [] },
 };
 /** Commands that answer nothing. */
-const silent = /^(set_|save_|correct_|delete_|unsave|grade|model_|cancel_|attach_|open_|translate_|make_|convert_|export_|restore_|paint_|plugin:|mini_window|follow_|unfollow_|episodes_seen|episode_audio_|stop_|full_window|follow_windows)/;
+const silent = /^(set_|save_|correct_|delete_|unsave|grade|model_|cancel_|attach_|open_|translate_|make_|convert_|export_|restore_|paint_|plugin:|mini_window|follow_|rename_|order_|use_|unfollow_|episodes_seen|episode_audio_|stop_|full_window|follow_windows)/;
 
 /**
  * `answers` maps a command to its answer, or to a function of its arguments. Throw a string

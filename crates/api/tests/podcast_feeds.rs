@@ -1,4 +1,4 @@
-//! Every suggested Podcast on the real network, the way a learner takes one: read, download,
+//! Every suggested Podcast with a feed on the real network, the way a learner takes one: read, download,
 //! ready to play. Run it by hand after a change to `starters.json`:
 //! `cargo test -p fukikae-api --test podcast_feeds -- --ignored --nocapture`. `TORII_FEEDS` tries other feeds, one on each line.
 use std::sync::atomic::AtomicBool;
@@ -10,8 +10,8 @@ use fukikae_media::Ffmpeg;
 fn try_feed(link: &str) -> Result<String, String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let api = Api::open(dir.path()).map_err(|e| e.to_string())?;
-    let feed = api.feed_to_read(link).map_err(|e| e.to_string())?;
-    let reading = feed.read().map_err(|e| e.to_string())?;
+    let feed = api.feed_to_read(link, false).map_err(|e| e.to_string())?;
+    let reading = feed.read(&|| Ok(None)).map_err(|e| e.to_string())?;
     api.feed_was_read(&feed, reading, Utc::now()).map_err(|e| e.to_string())?;
     let show = api.podcast(link).map_err(|e| e.to_string())?.ok_or("not kept")?;
     let words: String = show.episodes.iter().take(20).map(|e| e.title.as_str()).chain([show.about.as_str()]).collect();
@@ -42,7 +42,7 @@ fn try_feed(link: &str) -> Result<String, String> {
 #[ignore = "needs the hosts of the podcasts"]
 fn every_suggested_podcast_can_be_studied() {
     let others = std::env::var("TORII_FEEDS").unwrap_or_default();
-    let feeds: Vec<String> = if others.trim().is_empty() { starters().into_iter().map(|s| s.feed).collect() } else { others.split_whitespace().map(String::from).collect() };
+    let feeds: Vec<String> = if others.trim().is_empty() { starters().into_iter().map(|s| s.feed).filter(|f| !f.starts_with("https://www.youtube.com/")).collect() } else { others.split_whitespace().map(String::from).collect() };
     let mut failed = 0;
     for feed in &feeds {
         match try_feed(feed) {

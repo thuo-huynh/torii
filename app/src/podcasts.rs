@@ -32,18 +32,24 @@ pub fn podcast(app: State<App>, feed: String) -> Res<Option<PodcastDto>> {
     app.with(|a| a.podcast(&feed))
 }
 
-fn read(handle: &AppHandle, feed: &FeedToRead) -> Res<()> {
-    let reading = feed.read().inspect_err(|e| log::error(&format!("podcast {}: {e}", fukikae_api::for_log(&feed.feed))))?;
+fn ytdlp(handle: &AppHandle) -> Res<Option<fukikae_api::YtDlp>> {
+    let app = handle.state::<App>();
+    crate::ytdlp(&app.paths, &app.models)
+}
+
+/// Returns the address the Podcast is kept under.
+fn read(handle: &AppHandle, feed: &FeedToRead) -> Res<String> {
+    let reading = feed.read(&|| ytdlp(handle)).inspect_err(|e| log::error(&format!("podcast {}: {e} {e:?}", fukikae_api::for_log(&feed.feed))))?;
     with_api(handle, |a| a.feed_was_read(feed, reading, Utc::now()))
 }
 
-/// Reads a feed from its server.
+/// Reads a Podcast from its server. With `older`, more of its old Episodes than before.
 #[tauri::command]
-pub async fn read_podcast(handle: AppHandle, link: String) -> Res<PodcastDto> {
+pub async fn read_podcast(handle: AppHandle, link: String, older: bool) -> Res<PodcastDto> {
     slowly(move || {
-        let feed = with_api(&handle, |a| a.feed_to_read(&link))?;
-        read(&handle, &feed)?;
-        with_api(&handle, |a| a.podcast(&link))?.ok_or(ApiError::NotFound)
+        let feed = with_api(&handle, |a| a.feed_to_read(&link, older))?;
+        let kept = read(&handle, &feed)?;
+        with_api(&handle, |a| a.podcast(&kept))?.ok_or(ApiError::NotFound)
     })
     .await
 }
@@ -51,6 +57,12 @@ pub async fn read_podcast(handle: AppHandle, link: String) -> Res<PodcastDto> {
 #[tauri::command]
 pub async fn search_podcasts(name: String) -> Res<Vec<FoundPodcastDto>> {
     slowly(move || fukikae_api::search_podcasts(fukikae_api::APPLE, &name).inspect_err(|e| log::error(&format!("podcast directory: {e}")))).await
+}
+
+/// YouTube channels by name.
+#[tauri::command]
+pub async fn search_channels(handle: AppHandle, name: String) -> Res<Vec<FoundPodcastDto>> {
+    slowly(move || fukikae_api::search_channels(&|| ytdlp(&handle), &name).inspect_err(|e| log::error(&format!("channel search: {e} {e:?}")))).await
 }
 
 /// The picture at an address of a feed, as a file the window may show.
@@ -66,8 +78,8 @@ pub async fn podcast_art(handle: AppHandle, address: String) -> Res<String> {
 
 /// Reads every followed Podcast, a few at a time. One that fails keeps its Episodes and does
 /// not hold up the others. Returns how many failed.
-fn read_all(handle: &AppHandle) -> Res<usize> {
-    let feeds = with_api(handle, |a| a.feeds_to_read())?;
+fn read_all(handle: &AppHandle, channels: bool) -> Res<usize> {
+    let feeds = with_api(handle, |a| a.feeds_to_read(channels))?;
     let (next, failed) = (AtomicUsize::new(0), AtomicUsize::new(0));
     std::thread::scope(|s| {
         for _ in 0..feeds.len().min(4) {
@@ -86,18 +98,21 @@ fn read_all(handle: &AppHandle) -> Res<usize> {
 
 #[tauri::command]
 pub async fn refresh_podcasts(handle: AppHandle) -> Res<usize> {
-    slowly(move || read_all(&handle)).await
+    slowly(move || read_all(&handle, true)).await
 }
 
-/// Reads the followed Podcasts soon after the start and every hour, also from the tray.
+/// Reads the followed Podcasts soon after the start and every hour, also from the tray;
+/// YouTube channels only every sixth time.
 /// It downloads no Episode and shows no notification.
 pub fn keep_up(handle: AppHandle) {
     std::thread::spawn(move || {
         // The start is busy enough.
         std::thread::sleep(Duration::from_secs(6));
+        let mut hour = 0u64;
         loop {
             // Each failure is in the log already.
-            let _ = read_all(&handle);
+            let _ = read_all(&handle, hour.is_multiple_of(6));
+            hour += 1;
             std::thread::sleep(Duration::from_secs(3600));
         }
     });

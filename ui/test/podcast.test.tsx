@@ -9,7 +9,7 @@ import { audio, media } from "./media";
 const FEED = "https://example.com/feed.xml?a=1&b=2";
 const AT = `#/podcasts/${encodeURIComponent(FEED)}`;
 const episode = (key: string, title: string, more: Partial<Episode> = {}): Episode => ({ key, title, durationMs: 905_000, publishedAt: "2026-12-20T03:00:00Z", hasAudio: true, hasTranscript: false, isNew: false, sourceId: null, ...more });
-const show = (more: Partial<Podcast> = {}): Podcast => ({ feed: FEED, title: "やさしい日本語", author: "山田", art: null, about: "ゆっくり<b>話します", followed: false, readAt: null, episodes: [episode("k2", "京都の話"), episode("k1", "電車の話")], ...more });
+const show = (more: Partial<Podcast> = {}): Podcast => ({ feed: FEED, title: "やさしい日本語", author: "山田", art: null, about: "ゆっくり<b>話します", followed: false, readAt: null, more: false, episodes: [episode("k2", "京都の話"), episode("k1", "電車の話")], ...more });
 const opened = (more: Partial<Podcast> = {}) => ({ podcast: null, read_podcast: () => show(more) });
 const progress = (more: Partial<Downloading> = {}): Downloading => ({ key: "k2", title: "京都の話", sourceId: null, running: true, done: 5_000_000, total: 10_000_000, ...more });
 const finished = (more = {}) => ({ key: "k2", title: "京都の話", sourceId: 7, shifted: false, error: null, ...more });
@@ -17,10 +17,10 @@ const audioOnly = (more = {}) => fixtures.study({ id: 7, kind: "podcast", title:
 
 test("dán link RSS thì mở podcast đó, nút quay lại về trang Podcast", async () => {
   const { user, calls } = await openApp("#/podcasts", opened());
-  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link RSS" }), FEED);
+  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link" }), FEED);
   await user.click(screen.getByRole("button", { name: "Mở" }));
   expect(await screen.findByRole("heading", { name: "やさしい日本語" })).toBeTruthy();
-  expect(calls("read_podcast")).toEqual([{ link: FEED }]);
+  expect(calls("read_podcast")).toEqual([{ link: FEED, older: false }]);
   expect(screen.getByText("ゆっくり<b>話します")).toBeTruthy();
   const [first, second] = within(screen.getByRole("list", { name: "Các tập" })).getAllByRole("listitem");
   expect(first.textContent).toMatch(/京都の話.*20\/12\/2026 · 15:05/);
@@ -40,7 +40,7 @@ test("tìm theo tên, và kết quả của lần gõ cũ không đè lên lần
   let old: (f: unknown) => void = () => {};
   const found = (title: string) => [{ feed: `https://example.com/${title}`, title, author: "A", art: null }];
   const { user } = await openApp("#/podcasts", { search_podcasts: ({ name }: { name: string }) => (name === "cũ" ? new Promise((r) => (old = r)) : found("新しい")) });
-  const box = screen.getByRole("searchbox", { name: "Tên podcast hoặc link RSS" });
+  const box = screen.getByRole("searchbox", { name: "Tên podcast hoặc link" });
   await user.type(box, "cũ{Enter}");
   await user.clear(box);
   await user.type(box, "mới{Enter}");
@@ -52,14 +52,81 @@ test("tìm theo tên, và kết quả của lần gõ cũ không đè lên lần
 });
 
 test("danh bạ lỗi thì chỉ khối kết quả báo lỗi; không có kết quả thì gợi ý", async () => {
-  const answers = { search_podcasts: fails("Danh bạ podcast không trả lời.") as () => unknown, podcasts: { followed: [{ feed: FEED, title: "やさしい日本語", author: "山田", art: null, readAt: "2026-12-20T03:00:00Z", newCount: 0 }], newEpisodes: [], starters: [] } };
+  const answers = { search_podcasts: fails("Danh bạ podcast không trả lời.") as () => unknown, search_channels: [], podcasts: { followed: [{ feed: FEED, title: "やさしい日本語", author: "山田", art: null, readAt: "2026-12-20T03:00:00Z", newCount: 0 }], newEpisodes: [], starters: [] } };
   const { user } = await openApp("#/podcasts", answers);
-  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link RSS" }), "日本語{Enter}");
+  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link" }), "日本語{Enter}");
   expect((await screen.findByRole("alert")).textContent).toContain("Danh bạ podcast không trả lời.");
   expect(screen.getByRole("link", { name: /やさしい日本語/ })).toBeTruthy();
   answers.search_podcasts = () => [];
   await user.click(screen.getByRole("button", { name: "Thử lại" }));
   expect(await screen.findByText(/Thử tên khác.*dán link RSS/)).toBeTruthy();
+});
+
+const CHANNEL = "https://www.youtube.com/channel/UCmpkIzF3xFzhPez7gXOyhVg";
+const AT_CHANNEL = `#/podcasts/${encodeURIComponent(CHANNEL)}`;
+const channel = (more: Partial<Podcast> = {}) => show({ feed: CHANNEL, title: "ことばのラジオ", author: "@kotoba", more: true, episodes: [episode("NZWJNzVVqak", "言葉の話")], ...more });
+
+test("tìm một lần ra cả podcast lẫn kênh YouTube, bên này lỗi thì bên kia vẫn dùng được", async () => {
+  const answers = { search_podcasts: fails("Apple chưa trả lời.") as () => unknown, search_channels: () => [{ feed: CHANNEL, title: "ことばのラジオ", author: "@kotoba", art: null }] };
+  const { user, calls } = await openApp("#/podcasts", answers);
+  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link" }), "ことば{Enter}");
+  const channels = await screen.findByRole("region", { name: "Kênh YouTube" });
+  expect((await within(channels).findByRole("link", { name: /ことばのラジオ.*YouTube/ })).getAttribute("href")).toBe(AT_CHANNEL);
+  const podcasts = screen.getByRole("region", { name: "Podcast" });
+  expect(within(podcasts).getByRole("alert").textContent).toContain("Apple chưa trả lời.");
+  answers.search_podcasts = () => [];
+  await user.click(within(podcasts).getByRole("button", { name: "Thử lại" }));
+  expect(await within(podcasts).findByText(/Không có podcast nào/)).toBeTruthy();
+  expect(calls("search_channels")).toEqual([{ name: "ことば" }]);
+});
+
+test("nhiều kết quả thì mỗi bên hiện một hàng trước, bấm mới hiện hết", async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ feed: `https://example.com/${i}`, title: `番組${i}`, author: "A", art: null }));
+  const { user } = await openApp("#/podcasts", { search_podcasts: many, search_channels: [] });
+  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link" }), "番組{Enter}");
+  const podcasts = await screen.findByRole("region", { name: "Podcast" });
+  expect(await within(podcasts).findAllByRole("link")).toHaveLength(5);
+  await user.click(within(podcasts).getByRole("button", { name: "Xem thêm 7 kết quả" }));
+  expect(within(podcasts).getAllByRole("link")).toHaveLength(12);
+});
+
+test("dán link kênh có tên thì mở đúng kênh đó", async () => {
+  const { user, calls } = await openApp("#/podcasts", { podcast: ({ feed }: { feed: string }) => (feed === CHANNEL ? channel() : null), read_podcast: () => channel() });
+  await user.type(screen.getByRole("searchbox", { name: "Tên podcast hoặc link" }), "youtube.com/@kotoba");
+  await user.click(screen.getByRole("button", { name: "Mở" }));
+  expect(await screen.findByRole("heading", { name: "ことばのラジオ" })).toBeTruthy();
+  expect(location.hash).toBe(AT_CHANNEL);
+  expect(calls("read_podcast")[0]).toEqual({ link: "https://youtube.com/@kotoba", older: false });
+});
+
+test("kênh nhiều video thì tải thêm được, và nói rõ đang lọc trong phần đã tải", async () => {
+  const all = [episode("NZWJNzVVqak", "言葉の話"), episode("tVNF4gWoDHU", "古い話", { publishedAt: null })];
+  const { user, calls } = await openApp(AT_CHANNEL, { podcast: null, read_podcast: ({ older }: { older: boolean }) => (older ? channel({ more: false, episodes: all }) : channel()) });
+  await user.type(await screen.findByRole("searchbox", { name: "Lọc tập theo tên" }), "古い");
+  expect(screen.getByText("Mới lọc trong 1 tập đã tải.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Tải thêm tập cũ" }));
+  expect(await screen.findByText("古い話")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Tải thêm tập cũ" })).toBeNull();
+  expect(calls("read_podcast").at(-1)).toEqual({ link: CHANNEL, older: true });
+});
+
+test("học một tập của kênh YouTube thì mở như khi dán link video", async () => {
+  let ready: (id: number) => void = () => {};
+  const { user, calls } = await openApp(AT_CHANNEL, { podcast: null, read_podcast: () => channel(), add_youtube: () => new Promise((r) => (ready = r)), study: fixtures.study({ id: 7, kind: "youtube", title: "言葉の話", mediaPath: "NZWJNzVVqak" }) });
+  expect(screen.queryByRole("button", { name: /^Giới thiệu/ })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Học 言葉の話" }));
+  expect(await screen.findByText(/Đang lấy phụ đề từ YouTube/)).toBeTruthy();
+  expect(calls("add_youtube")).toEqual([{ link: "https://www.youtube.com/watch?v=NZWJNzVVqak" }]);
+  expect(calls("study_episode")).toEqual([]);
+  ready(7);
+  expect((await currentLine()).textContent).toContain("今日");
+});
+
+test("chưa có phần lấy phụ đề YouTube thì chờ nó, lỗi thì thử lại được", async () => {
+  const { user, calls } = await openApp(AT_CHANNEL, { podcast: null, read_podcast: () => channel(), models: modelsWithout("ytdlp") });
+  await user.click(await screen.findByRole("button", { name: "Học 言葉の話" }));
+  expect(await screen.findByText(/Đang chờ phần lấy phụ đề YouTube/)).toBeTruthy();
+  expect(calls("add_youtube")).toEqual([]);
 });
 
 test("link không phải feed thì nói lý do và thử lại được", async () => {

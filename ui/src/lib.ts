@@ -84,3 +84,15 @@ export function formatBytes(n: number): string {
   if (n >= 1e7) return `${Math.round(n / 1e6)} MB`;
   return `${one(n / 1e6)} MB`;
 }
+
+export const watchLink = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
+
+/** What a YouTube link names. The lists YouTube makes for one viewer (a Mix, Watch later) come along
+ *  with many video links and cannot be read, so next to a video they count for nothing; alone,
+ *  Rust says why (crates/api/src/lists.rs). */
+export function linkNames(link: string): "video" | "playlist" | "both" {
+  const list = link.match(/[?&]list=([\w-]+)/)?.[1];
+  if (!list) return "video";
+  if (!/[?&]v=|youtu\.be\/[\w-]{11}|\/(shorts|embed|live)\//.test(link)) return "playlist";
+  return /^(RD(?!CLAK)|(WL|LL|LM)$)/.test(list) ? "video" : "both";
+}

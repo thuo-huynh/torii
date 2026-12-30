@@ -98,7 +98,7 @@ export function AddSource({ importer }: { importer: Importer }) {
             type="url"
             aria-label="Link YouTube"
             aria-invalid={!!failed}
-            placeholder="Dán link YouTube để học"
+            placeholder="Dán link video, playlist YouTube"
             autoComplete="off"
             value={link}
             onChange={(e) => {

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errorText, onEvent } from "../api";
 import { EpisodeRow, PodcastArt } from "../components/Episodes";
 import { Empty, Failed, Loading } from "../components/State";
-import { useEpisodes } from "../episodes";
+import { isChannel, NO_SEARCH, useEpisodes, WAITING, type Answer } from "../episodes";
 import { Icon } from "../Icons";
 import { matches } from "../text";
 import type { Podcast, Podcasts as Saved } from "../types";
@@ -36,20 +36,25 @@ export function Podcasts({ feed }: { feed?: string }) {
 
 function Find() {
   const { search, setSearch } = useEpisodes();
-  const { typed, asked, found, error } = search;
-  const submit = async () => {
+  const { typed, asked } = search;
+  const submit = () => {
     const name = typed.trim();
     if (!name) return;
     const link = feedAddress(name);
     if (link) return go({ name: "podcasts", feed: link });
+    setSearch((s) => ({ ...s, asked: name }));
+    ask("podcasts", name);
+    ask("channels", name);
+  };
+  /** Each directory answers, or fails, on its own. */
+  const ask = (where: "podcasts" | "channels", name: string) => {
     // An answer to an older question must not replace this one.
-    const answer = (more: { found: typeof found } | { error: string }) => setSearch((s) => (s.asked === name ? { ...s, ...more } : s));
-    setSearch((s) => ({ ...s, asked: name, found: null, error: null }));
-    try {
-      answer({ found: await api.searchPodcasts(name) });
-    } catch (e) {
-      answer({ error: errorText(e) });
-    }
+    const answer = (a: Answer) => setSearch((s) => (s.asked === name ? { ...s, [where]: a } : s));
+    answer(WAITING);
+    (where === "podcasts" ? api.searchPodcasts : api.searchChannels)(name).then(
+      (found) => answer({ found, error: null }),
+      (e) => answer({ found: null, error: errorText(e) }),
+    );
   };
   return (
     <>
@@ -59,20 +64,20 @@ function Find() {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          submit();
         }}
       >
         <div className="add-link">
           <Icon name={feedAddress(typed) ? "link" : "search"} />
           <input
             type="search"
-            aria-label="Tên podcast hoặc link RSS"
-            placeholder="Tìm podcast theo tên, hoặc dán link RSS"
+            aria-label="Tên podcast hoặc link"
+            placeholder="Tìm podcast theo tên, hoặc dán link RSS, link kênh YouTube"
             autoComplete="off"
             value={typed}
             onChange={(e) => {
               const text = e.target.value;
-              setSearch((s) => (text ? { ...s, typed: text } : { typed: "", asked: "", found: null, error: null }));
+              setSearch((s) => (text ? { ...s, typed: text } : NO_SEARCH));
             }}
           />
           <button className="btn btn-ink sm" type="submit" disabled={!typed.trim()}>
@@ -85,24 +90,49 @@ function Find() {
           <div className="head">
             <h2>Kết quả cho “{asked}”</h2>
           </div>
-          {error ? (
-            <Failed error={error} next={<button className="btn btn-quiet" type="button" onClick={submit}>Thử lại</button>} />
-          ) : !found ? (
-            <Loading>Đang tìm</Loading>
-          ) : found.length === 0 ? (
-            <Empty icon="search" title="Không tìm thấy podcast nào">
-              Thử tên khác, thử tên viết bằng tiếng Nhật, hoặc dán link RSS của podcast.
-            </Empty>
-          ) : (
-            <ul className="shows">
-              {found.map((f) => (
-                <Card key={f.feed} {...f} more={f.author} />
-              ))}
-            </ul>
-          )}
+          <Results title="Podcast" {...search.podcasts} again={() => ask("podcasts", asked)}>
+            Không có podcast nào tên như vậy. Thử tên khác, thử tên viết bằng tiếng Nhật, hoặc dán link RSS.
+          </Results>
+          <Results title="Kênh YouTube" {...search.channels} again={() => ask("channels", asked)}>
+            Không có kênh nào tên như vậy. Thử tên khác, hoặc dán link kênh.
+          </Results>
         </section>
       )}
     </>
+  );
+}
+
+/** One row; with more, the other directory would be out of sight. */
+const AT_FIRST = 5;
+
+/** What one directory found. `children` is what to do when it found nothing. */
+function Results({ title, found, error, again, children }: Answer & { title: string; again: () => void; children: ReactNode }) {
+  const [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [found]);
+  return (
+    <section className="found" aria-label={title}>
+      <h3>{title}</h3>
+      {error ? (
+        <Failed error={error} next={<button className="btn btn-quiet" type="button" onClick={again}>Thử lại</button>} />
+      ) : !found ? (
+        <Loading>Đang tìm</Loading>
+      ) : found.length === 0 ? (
+        <p className="muted">{children}</p>
+      ) : (
+        <>
+          <ul className="shows">
+            {(all ? found : found.slice(0, AT_FIRST)).map((f) => (
+              <Card key={f.feed} {...f} more={f.author} />
+            ))}
+          </ul>
+          {!all && found.length > AT_FIRST && (
+            <button className="btn btn-quiet sm" type="button" onClick={() => setAll(true)}>
+              Xem thêm {found.length - AT_FIRST} kết quả
+            </button>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -113,6 +143,7 @@ function Card({ feed, title, art, more, news = 0 }: { feed: string; title: strin
         <PodcastArt art={art} />
         <b lang="ja">{title}</b>
         <span className="muted small">{more}</span>
+        {isChannel(feed) && <span className="on-youtube">YouTube</span>}
         {news > 0 && <span className="new-mark">{news} tập mới</span>}
       </a>
     </li>
@@ -230,10 +261,15 @@ function Show({ feed }: { feed: string }) {
   const { downloads, study } = useEpisodes();
   const [show, setShow] = useState<Podcast | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reading, setReading] = useState(true);
+  const [reading, setReading] = useState<"new" | "older" | null>("new");
   const [query, setQuery] = useState("");
   /** New when this screen opened: they stay marked here after they count as seen. */
   const news = useRef(new Set<string>());
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const put = useCallback((p: Podcast) => {
     const unseen = p.episodes.filter((e) => e.isNew);
     unseen.forEach((e) => news.current.add(e.key));
@@ -241,15 +277,21 @@ function Show({ feed }: { feed: string }) {
     if (unseen.length) api.episodesSeen(p.feed).catch(() => {});
   }, []);
 
-  const read = useCallback(async () => {
-    setReading(true);
+  const read = useCallback(async (older = false) => {
+    setReading(older ? "older" : "new");
     setError(null);
     try {
-      put(await api.readPodcast(feed));
+      const p = await api.readPodcast(feed, older);
+      // The link had the channel's name in it; its id is what Torii knows it by.
+      if (isChannel(p.feed) && p.feed !== feed) {
+        if (alive.current) location.replace(to(p.feed));
+        return;
+      }
+      put(p);
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setReading(false);
+      setReading(null);
     }
   }, [feed, put]);
   // What Torii has of it is there at once; its server may take long.
@@ -291,7 +333,7 @@ function Show({ feed }: { feed: string }) {
             error={error}
             next={
               <>
-                <button className="btn btn-primary" type="button" onClick={read}>
+                <button className="btn btn-primary" type="button" onClick={() => read()}>
                   Thử lại
                 </button>
                 <a className="btn btn-quiet" href={href({ name: "podcasts" })}>
@@ -313,7 +355,7 @@ function Show({ feed }: { feed: string }) {
           <h1 lang="ja">{show.title}</h1>
           {show.author && (
             <p className="muted" lang="ja">
-              {show.author}
+              {show.author} {isChannel(show.feed) && <span className="on-youtube">YouTube</span>}
             </p>
           )}
           <p className="show-about" lang="ja" tabIndex={0}>
@@ -324,9 +366,9 @@ function Show({ feed }: { feed: string }) {
               {!show.followed && <Icon name="plus" />}
               {show.followed ? "Bỏ theo dõi" : "Theo dõi"}
             </button>
-            <button className="btn btn-quiet" type="button" onClick={read} disabled={reading}>
+            <button className="btn btn-quiet" type="button" onClick={() => read()} disabled={!!reading}>
               <Icon name="replay" />
-              {reading ? "Đang đọc" : "Làm mới"}
+              {reading === "new" ? "Đang đọc" : "Làm mới"}
             </button>
           </div>
           {show.readAt && <p className="muted small">Đọc lần cuối lúc {readTime(show.readAt)}</p>}
@@ -340,7 +382,7 @@ function Show({ feed }: { feed: string }) {
       )}
       <section aria-label="Các tập">
         <div className="filters">
-          <h2>{show.episodes.length.toLocaleString("vi-VN")} tập</h2>
+          <h2>{show.more ? `${show.episodes.length.toLocaleString("vi-VN")} tập mới nhất` : `${show.episodes.length.toLocaleString("vi-VN")} tập`}</h2>
           <label className="find">
             <Icon name="search" />
             <input type="search" aria-label="Lọc tập theo tên" placeholder="Lọc theo tên" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -356,6 +398,14 @@ function Show({ feed }: { feed: string }) {
           <Empty icon="search" title={query ? "Không có tập nào khớp" : "Podcast này chưa có tập nào"}>
             {query ? "Thử tên khác." : undefined}
           </Empty>
+        )}
+        {show.more && (
+          <div className="older">
+            <button className="btn btn-quiet" type="button" onClick={() => read(true)} disabled={!!reading}>
+              {reading === "older" ? "Đang tải thêm" : "Tải thêm tập cũ"}
+            </button>
+            {query && <span className="muted small">Mới lọc trong {show.episodes.length.toLocaleString("vi-VN")} tập đã tải.</span>}
+          </div>
         )}
       </section>
     </main>

@@ -20,6 +20,7 @@ use tauri_plugin_opener::OpenerExt;
 mod desktop;
 mod installer_look;
 mod log;
+mod lists;
 mod podcasts;
 mod update;
 use log::Step;
@@ -292,7 +293,8 @@ fn clip(handle: AppHandle, app: State<App>, line_id: i64) -> Res<ClipDto> {
 
 #[tauri::command(async)]
 fn set_progress(app: State<App>, source_id: i64, line_id: i64) -> Res<()> {
-    app.with(|a| a.set_progress(source_id, line_id))
+    let growing = app.jobs.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&("captions".to_string(), source_id));
+    app.with(|a| a.set_progress(source_id, line_id, growing))
 }
 
 #[tauri::command(async)]
@@ -1204,6 +1206,18 @@ pub fn run() {
             study,
             clip,
             set_progress,
+            lists::study_lists,
+            lists::study_list,
+            lists::add_study_list,
+            lists::rename_study_list,
+            lists::delete_study_list,
+            lists::add_to_study_list,
+            lists::set_entry_removed,
+            lists::order_study_list,
+            lists::use_study_list,
+            lists::next_in_list,
+            lists::add_playlist,
+            lists::update_playlist,
             set_offset,
             correct_reading,
             set_translation,
@@ -1255,6 +1269,7 @@ pub fn run() {
             podcasts::podcast,
             podcasts::read_podcast,
             podcasts::search_podcasts,
+            podcasts::search_channels,
             podcasts::podcast_art,
             podcasts::refresh_podcasts,
             podcasts::follow_podcast,

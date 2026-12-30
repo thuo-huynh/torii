@@ -1,7 +1,7 @@
 // Sample data so the UI can run in a plain browser (vite dev, screenshots). Never used inside Tauri.
 import { parseWords } from "./sample";
 import { matches } from "./text";
-import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, Lookup, ModelInfo, PartId, Podcast, ReviewCard, SavedWord, Study, Update } from "./types";
+import type { AutoDownload, DataInfo, Found, Home, LibraryItem, Line, ListView, Lookup, ModelInfo, PartId, Podcast, ReviewCard, SavedWord, Study, Update } from "./types";
 
 const LEMMA: Record<string, [string, string]> = { 行きました: ["行く", "いく"], 行った: ["行く", "いく"], 来る: ["来る", "くる"], 来たい: ["来る", "くる"], あります: ["ある", "ある"], 少なかったです: ["少ない", "すくない"], きれいでした: ["綺麗", "きれい"] };
 
@@ -31,11 +31,24 @@ const empty = typeof location !== "undefined" && location.search.includes("empty
 const LIB: LibraryItem[] = empty
   ? []
   : [
-      { id: 1, kind: "localVideo", title: "京都の古いお寺を歩く", durationMs: 824_000, lineCount: 96, savedCount: 3, progressIdx: 22, lastStudiedAt: new Date().toISOString(), jaOrigin: "file", viOrigin: "machine", cover: "/sample/kyoto.jpg" },
-      { id: 3, kind: "youtube", title: "京都の朝さんぽ", durationMs: 600_000, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, jaOrigin: "youtube", viOrigin: "youtube", cover: "/sample/torii.jpg" },
-      { id: 4, kind: "text", title: "Bài đọc: 京都のお寺", durationMs: null, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, jaOrigin: "file", viOrigin: null, cover: null },
-      { id: 2, kind: "localVideo", title: "Anime tập 03", durationMs: 1_420_000, lineCount: 310, savedCount: 8, progressIdx: 120, lastStudiedAt: "2026-12-12T10:00:00Z", jaOrigin: "embedded", viOrigin: "file", cover: "/sample/train.jpg" },
-      { id: 5, kind: "podcast", title: "第12回 京都の朝の話", durationMs: 905_000, lineCount: 7, savedCount: 2, progressIdx: 2, lastStudiedAt: "2026-12-11T10:00:00Z", jaOrigin: "feed", viOrigin: "machine", cover: "/sample/fuji.jpg" },
+      { id: 1, kind: "localVideo", title: "京都の古いお寺を歩く", durationMs: 824_000, lineCount: 96, savedCount: 3, progressIdx: 22, lastStudiedAt: new Date().toISOString(), finished: false, jaOrigin: "file", viOrigin: "machine", cover: "/sample/kyoto.jpg" },
+      { id: 3, kind: "youtube", title: "京都の朝さんぽ", durationMs: 600_000, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, finished: false, jaOrigin: "youtube", viOrigin: "youtube", cover: "/sample/torii.jpg" },
+      { id: 4, kind: "text", title: "Bài đọc: 京都のお寺", durationMs: null, lineCount: 7, savedCount: 0, progressIdx: null, lastStudiedAt: null, finished: false, jaOrigin: "file", viOrigin: null, cover: null },
+      { id: 2, kind: "localVideo", title: "Anime tập 03", durationMs: 1_420_000, lineCount: 310, savedCount: 8, progressIdx: 120, lastStudiedAt: "2026-12-12T10:00:00Z", finished: false, jaOrigin: "embedded", viOrigin: "file", cover: "/sample/train.jpg" },
+      { id: 5, kind: "podcast", title: "第12回 京都の朝の話", durationMs: 905_000, lineCount: 7, savedCount: 2, progressIdx: 2, lastStudiedAt: "2026-12-11T10:00:00Z", finished: false, jaOrigin: "feed", viOrigin: "machine", cover: "/sample/fuji.jpg" },
+    ];
+
+const LISTS: ListView[] = empty
+  ? []
+  : [
+      { id: 1, name: "Luyện nghe N3", playlist: false, readAt: null, entries: [LIB[3], LIB[0], LIB[4], LIB[2]].map((l, i) => ({ id: i + 1, source: { ...l, finished: i === 0 }, videoId: null, title: l.title, durationMs: l.durationMs, finished: i === 0 })) },
+      {
+        id: 2,
+        name: "日本語の森 N3 文法",
+        playlist: true,
+        readAt: new Date().toISOString(),
+        entries: Array.from({ length: 12 }, (_, i) => ({ id: 20 + i, source: i === 0 ? { ...LIB[1], finished: true } : null, videoId: "M7lc1UVf-VE", title: i === 0 ? LIB[1].title : `第${i + 1}回 文法の復習`, durationMs: 600_000 + i * 17_000, finished: i === 0 })),
+      },
     ];
 
 let saved: SavedWord[] = empty
@@ -82,6 +95,7 @@ const SHOW: Podcast = {
   about: "毎週、日本の生活や文化について、ゆっくり話します。初級から中級の人におすすめです。",
   followed: true,
   readAt: new Date().toISOString(),
+  more: false,
   episodes: Array.from({ length: COUNT }, (_, i) => ({
     key: `e${i}`,
     title: `第${COUNT - i}回 ${["京都の朝の話", "電車で会った人", "冬の食べ物", "引っ越しの準備"][i % 4]}`,
@@ -93,6 +107,18 @@ const SHOW: Podcast = {
     sourceId: i === 3 ? 5 : null,
   })),
 };
+/** A YouTube channel: dates only for the newest videos, and more to load. */
+const CHANNEL: Podcast = {
+  ...SHOW,
+  feed: "https://www.youtube.com/channel/UCmpkIzF3xFzhPez7gXOyhVg",
+  title: "ことばのラジオ",
+  author: "@kotoba",
+  art: "/sample/torii.jpg",
+  followed: false,
+  readAt: null,
+  more: true,
+  episodes: SHOW.episodes.map((e, i) => ({ ...e, publishedAt: i < 5 ? e.publishedAt : null, hasAudio: true, hasTranscript: false, isNew: false })),
+};
 const other = (title: string, author: string, art: string) => ({ feed: `https://example.com/${title}`, title, author, art });
 
 let reviewed = 0;
@@ -103,11 +129,24 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
   const r = (x: unknown) => x as T;
   switch (cmd) {
     case "home": {
-      const h: Home = { dueCount: Math.max(0, saved.length - reviewed), dueWords: saved.slice(reviewed, reviewed + 3).map((w) => ({ lemma: w.lemma, reading: w.reading, example: w.examples[0]?.ja ?? null })), library: LIB, current: LIB.length ? LINES[4] : null };
+      const h: Home = { dueCount: Math.max(0, saved.length - reviewed), dueWords: saved.slice(reviewed, reviewed + 3).map((w) => ({ lemma: w.lemma, reading: w.reading, example: w.examples[0]?.ja ?? null })), library: LIB, current: LIB.length ? LINES[4] : null, next: location.search.includes("next") ? { listId: 1, list: LISTS[0].name, entry: LISTS[0].entries[2] } : null };
       return r(h);
     }
     case "library":
       return r(LIB);
+    case "study_lists":
+      return r(LISTS.map((l) => ({ id: l.id, name: l.name, playlist: l.playlist, total: l.entries.length, finished: l.entries.filter((e) => e.finished).length, has: l.entries.some((e) => e.source?.id === a.sourceId) })));
+    case "study_list":
+      return r(LISTS.find((l) => l.id === a.id) ?? LISTS[0]);
+    case "next_in_list":
+      return r({ listId: 1, list: LISTS[0].name, entry: LISTS[0].entries[2] });
+    case "add_study_list":
+      return r(1);
+    case "add_to_study_list":
+      return r(true);
+    case "add_playlist":
+    case "update_playlist":
+      return r({ listId: 2, added: 0, cutFrom: null });
     case "study": {
       const id = a.id as number;
       const item = LIB.find((l) => l.id === id) ?? LIB[0];
@@ -237,7 +276,10 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
       });
     case "podcast":
     case "read_podcast":
-      return r(SHOW);
+      return r(String(a.feed ?? a.link).includes("youtube.com/") ? { ...CHANNEL, more: !a.older } : SHOW);
+    case "search_channels":
+      if (a.name === "429") throw "YouTube đang tạm giới hạn mạng của bạn. Chờ một lúc rồi thử lại.";
+      return r(a.name === "0" ? [] : [CHANNEL]);
     case "search_podcasts":
       if (a.name === "403") throw "Danh bạ podcast đang từ chối hoặc không trả lời. Thử lại sau ít phút, hoặc dán link RSS của podcast.";
       return r(a.name === "0" ? [] : [other("やさしい日本語の時間", "山田 花", "/sample/fuji.jpg"), other("旅するラジオ", "佐藤 健", "/sample/train.jpg"), other("朝の一話", "鈴木 一", "/sample/torii.jpg")]);

@@ -15,16 +15,35 @@ All Sources the learner has brought in, with their study progress.
 _Avoid_: Collection, playlist
 
 **Podcast**:
-A spoken series the learner can open or follow, known by the address of its feed. It is not itself a Source.
-_Avoid_: Show, channel, series
+A spoken series the learner can open or follow. It comes from a feed or from a YouTube channel. It is not itself a Source.
+_Avoid_: Show, series, channel (when meaning any Podcast)
+
+**YouTube channel**:
+A channel opened as a Podcast; its ordinary videos are the Episodes. Any channel can be opened, because YouTube does not say which ones are podcasts. A series that has both a feed and a channel is two Podcasts.
+_Avoid_: YouTube podcast
 
 **Episode**:
-One part of a Podcast. It becomes a Source only when the learner chooses to study it.
+One part of a Podcast. It becomes a Source only when the learner chooses to study it. One from a YouTube channel becomes the same Source as pasting its link.
 _Avoid_: Track, item, lesson
 
 **Follow**:
 To keep a Podcast in the app and be shown its new Episodes. Unfollowing never removes a Source.
 _Avoid_: Subscribe, save (that is for words)
+
+**Study list**:
+Sources the learner put in an order to study one after another. A Source can be in many Study lists, and its progress is the same in all of them. Deleting a Study list never removes a Source from the Library.
+_Avoid_: Playlist (that is YouTube's), collection, series, queue
+
+**YouTube playlist**:
+A list of videos somebody made on YouTube. Bringing one in makes a Study list from it, which is the learner's own from then on.
+
+**Playlist video**:
+One video of a YouTube playlist in a Study list. It becomes a Source only when the learner chooses to study it.
+_Avoid_: Track, item, lesson
+
+**Finished**:
+A Source studied up to its last Line. It stays so when the learner goes back to the start. A Study list goes on with its first entry that is not Finished.
+_Avoid_: Done, completed, watched
 
 **Line**:
 One Japanese sentence or subtitle cue inside a Source, with its timing (for video and podcasts) or position (for documents). The unit of study.

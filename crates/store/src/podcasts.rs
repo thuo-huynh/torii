@@ -69,11 +69,11 @@ impl Store {
         let tx = self.conn.unchecked_transaction()?;
         let old: Option<(i64, DateTime<Utc>)> = tx.query_row("SELECT id, followed_at FROM podcast WHERE feed_url = ?1", [feed_url], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
         let id: i64 = tx.query_row(
-            "INSERT INTO podcast(feed_url, title, author, art_url, about, followed_at, read_at, etag, modified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8)
+            "INSERT INTO podcast(feed_url, title, author, art_url, about, followed_at, read_at, etag, modified, complete) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8, ?9)
              ON CONFLICT(feed_url) DO UPDATE SET title = excluded.title, author = excluded.author, art_url = excluded.art_url,
-               about = excluded.about, read_at = excluded.read_at, etag = excluded.etag, modified = excluded.modified
+               about = excluded.about, read_at = excluded.read_at, etag = excluded.etag, modified = excluded.modified, complete = excluded.complete
              RETURNING id",
-            params![feed_url, feed.title, feed.author, feed.art, feed.about, at, version.etag, version.modified],
+            params![feed_url, feed.title, feed.author, feed.art, feed.about, at, version.etag, version.modified, feed.complete],
             |r| r.get(0),
         )?;
         let known: HashMap<String, bool> = {
@@ -86,14 +86,17 @@ impl Store {
                 "INSERT INTO episode(podcast_id, place, key, title, notes, audio_url, duration_ms, published_at, art_url, transcripts, is_new)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             )?;
+            let mut met_known = false;
             for (place, e) in feed.episodes.iter().enumerate() {
                 // A feed that gives its old Episodes new ids must not make all of them new.
-                let recent = |followed: DateTime<Utc>| e.published_at.is_none_or(|p| p > followed - Duration::days(1));
+                // One without a date is new when it stands above all that were known.
+                let recent = |followed: DateTime<Utc>| e.published_at.map_or(!met_known, |p| p > followed - Duration::days(1));
                 let new = match (known.get(&e.key), old) {
                     (Some(new), _) => *new,
                     (None, Some((_, followed))) => recent(followed),
                     (None, None) => false,
                 };
+                met_known |= known.contains_key(&e.key);
                 let transcripts = serde_json::to_string(&e.transcripts)?;
                 ins.execute(params![id, place as i64, e.key, e.title, e.notes, e.audio, e.duration_ms.map(|d| d as i64), e.published_at, e.art, transcripts, new])?;
             }
@@ -117,8 +120,8 @@ impl Store {
     pub fn followed_podcast(&self, feed_url: &str) -> Result<Option<FollowedPodcast>> {
         let found = self
             .conn
-            .query_row("SELECT id, title, author, art_url, about, read_at, etag, modified FROM podcast WHERE feed_url = ?1", [feed_url], |r| {
-                let feed = Feed { title: r.get(1)?, author: r.get(2)?, art: r.get(3)?, about: r.get(4)?, episodes: Vec::new() };
+            .query_row("SELECT id, title, author, art_url, about, read_at, etag, modified, complete FROM podcast WHERE feed_url = ?1", [feed_url], |r| {
+                let feed = Feed { title: r.get(1)?, author: r.get(2)?, art: r.get(3)?, about: r.get(4)?, episodes: Vec::new(), complete: r.get(8)? };
                 Ok((r.get::<_, i64>(0)?, feed, r.get(5)?, Version { etag: r.get(6)?, modified: r.get(7)? }))
             })
             .optional()?;
@@ -162,9 +165,10 @@ impl Store {
         Ok(())
     }
 
-    /// Episode keys of all podcast Sources, each with its Source.
+    /// Episode keys of all Sources that can be Episodes, each with its Source. An Episode of a
+    /// YouTube channel has the id of its video as key, and is an ordinary YouTube Source.
     pub fn episode_sources(&self) -> Result<HashMap<String, i64>> {
-        let mut q = self.conn.prepare("SELECT origin_uri, id FROM source WHERE kind = 'podcast'")?;
+        let mut q = self.conn.prepare("SELECT origin_uri, id FROM source WHERE kind IN ('podcast', 'youtube') ORDER BY id DESC")?;
         Ok(q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
     }
 

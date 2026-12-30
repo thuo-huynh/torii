@@ -9,18 +9,31 @@ import { go, RELOAD_EVENT, useToast } from "./ui";
 /** One that failed stays, with the reason, until it is tried again. */
 export type Download = Downloading & {
   error?: string;
-  /** ffmpeg, which every Episode goes through, is still downloading itself. */
+  /** The Part it needs is still downloading itself. */
   waiting?: boolean;
+  /** A video of a YouTube channel: nothing is downloaded, only its captions are looked for. */
+  youtube?: boolean;
 };
+
+/** What one directory answered. */
+export interface Answer {
+  found: FoundPodcast[] | null;
+  error: string | null;
+}
+export const WAITING: Answer = { found: null, error: null };
 
 /** The last search for a Podcast: still there after opening one and coming back. */
 export interface Search {
   typed: string;
   /** What was searched for; empty when nothing was. */
   asked: string;
-  found: FoundPodcast[] | null;
-  error: string | null;
+  podcasts: Answer;
+  channels: Answer;
 }
+export const NO_SEARCH: Search = { typed: "", asked: "", podcasts: WAITING, channels: WAITING };
+
+/** Whether a Podcast is a YouTube channel. Its Episodes are ordinary YouTube Sources. */
+export const isChannel = (feed: string) => feed.startsWith("https://www.youtube.com/channel/");
 
 interface Ctx {
   downloads: Download[];
@@ -43,7 +56,7 @@ export function EpisodesProvider({ onPodcasts, children }: { onPodcasts: boolean
   const toast = useToast();
   const [downloads, setDownloads] = useState<Download[]>([]);
   const [shifted, setShifted] = useState(new Set<number>());
-  const [search, setSearch] = useState<Search>({ typed: "", asked: "", found: null, error: null });
+  const [search, setSearch] = useState(NO_SEARCH);
   const here = useRef(onPodcasts);
   here.current = onPodcasts;
   const waits = useRef(new Map<string, AbortController>());
@@ -87,26 +100,33 @@ export function EpisodesProvider({ onPodcasts, children }: { onPodcasts: boolean
       try {
         const giveUp = new AbortController();
         waits.current.set(d.key, giveUp);
-        const ffmpeg = (await api.models()).find((m) => m.id === "ffmpeg")?.state ?? "ready";
-        if (ffmpeg !== "ready") {
+        const part = d.youtube ? "ytdlp" : "ffmpeg";
+        const state = (await api.models()).find((m) => m.id === part)?.state ?? "ready";
+        if (state !== "ready") {
           put({ ...d, waiting: true });
           // Ahead of the queue, unless the learner paused it.
-          if ((await api.modelAuto()).state === "downloading") await api.modelDownload("ffmpeg");
-          await untilReady("ffmpeg", giveUp.signal);
+          if ((await api.modelAuto()).state === "downloading") await api.modelDownload(part);
+          await untilReady(part, giveUp.signal);
         }
         if (giveUp.signal.aborted) return;
         put(d);
         const id = await start();
         if (typeof id !== "number") return;
         drop(d.key);
-        go({ name: "study", id });
+        const open = () => go({ name: "study", id });
+        if (here.current) open();
+        else toast(`Đã mở xong ${d.title}`, open, undefined, "Mở");
       } catch (e) {
         put({ ...d, error: errorText(e) });
       }
     },
-    [put, drop],
+    [put, drop, toast],
   );
-  const study = useCallback((feed: string, e: Episode) => void ask({ key: e.key, title: e.title, sourceId: null, running: false, done: 0, total: 0 }, () => api.studyEpisode(feed, e.key)), [ask]);
+  const study = useCallback((feed: string, e: Episode) => {
+    const d = { key: e.key, title: e.title, sourceId: null, running: false, done: 0, total: 0 };
+    if (isChannel(feed)) void ask({ ...d, youtube: true }, () => api.addYoutube(`https://www.youtube.com/watch?v=${e.key}`));
+    else void ask(d, () => api.studyEpisode(feed, e.key));
+  }, [ask]);
   const again = useCallback(
     // Rust knows the Episode by its key; here only the Source is known until the first event.
     (src: Source) => void ask({ key: `source-${src.id}`, title: src.title, sourceId: src.id, running: false, done: 0, total: 0 }, () => api.episodeAudioAgain(src.id).then(() => null)),

@@ -66,6 +66,8 @@ pub struct LibraryItemDto {
     pub saved_count: usize,
     pub progress_idx: Option<usize>,
     pub last_studied_at: Option<DateTime<Utc>>,
+    /// The learner has been at its last Line.
+    pub finished: bool,
     pub ja_origin: Option<OriginDto>,
     pub vi_origin: Option<OriginDto>,
     /// A picture on disk, once there is one.
@@ -83,6 +85,7 @@ impl LibraryItemDto {
             saved_count: l.saved_count,
             progress_idx: l.progress_idx,
             last_studied_at: l.last_studied_at,
+            finished: l.finished,
             ja_origin: l.ja_origin.map(Into::into),
             vi_origin: l.vi_origin.map(Into::into),
             cover,
@@ -108,6 +111,8 @@ pub struct HomeDto {
     pub library: Vec<LibraryItemDto>,
     /// The Line to go on with in the first Source of the library.
     pub current: Option<LineDto>,
+    /// What a Study list goes on with, when that first Source is Finished.
+    pub next: Option<crate::NextDto>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -337,7 +342,7 @@ pub enum CaptionMedia {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PodcastDto {
-    /// Address of its feed, which is what names it.
+    /// Address of its feed or YouTube channel, which is what names it.
     pub feed: String,
     pub title: String,
     pub author: String,
@@ -348,6 +353,8 @@ pub struct PodcastDto {
     /// When a followed Podcast was last read.
     pub read_at: Option<DateTime<Utc>>,
     pub episodes: Vec<EpisodeDto>,
+    /// There are older Episodes to ask for.
+    pub more: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -357,7 +364,7 @@ pub struct EpisodeDto {
     pub title: String,
     pub duration_ms: Option<u64>,
     pub published_at: Option<DateTime<Utc>>,
-    /// False when it is only a video.
+    /// False when a feed has only a video of it, which Torii does not play.
     pub has_audio: bool,
     /// The feed links to a transcript that may have times.
     pub has_transcript: bool,

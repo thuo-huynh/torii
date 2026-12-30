@@ -21,13 +21,15 @@ mod search;
 mod settings;
 mod themes;
 mod dto;
+mod lists;
 mod podcasts;
 
 pub use dto::*;
+pub use lists::*;
 pub use podcasts::*;
 pub use search::*;
 pub use fukikae_core::review::Grade;
-pub use fukikae_youtube::ytdlp::YtDlp;
+pub use fukikae_youtube::ytdlp::{Listing, YtDlp};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -86,6 +88,15 @@ pub enum ApiError {
     PodcastTimeout,
     #[error("Máy chủ của podcast từ chối (mã {0}). Link có thể đã đổi hoặc cần đăng nhập.")]
     PodcastRefused(u16),
+    #[error("Không kết nối được tới YouTube. Kiểm tra mạng rồi thử lại.")]
+    ChannelOffline,
+    #[error("YouTube đang tạm giới hạn mạng của bạn. Chờ một lúc rồi thử lại.")]
+    ChannelLimited,
+    #[error("Không tìm thấy kênh YouTube này, hoặc kênh chưa có video nào.")]
+    ChannelMissing,
+    /// The reason is for the log.
+    #[error("Torii chưa đọc được câu trả lời của YouTube. Thử lại sau ít phút.")]
+    ChannelUnread(String),
     #[error("Danh bạ Apple Podcasts chưa trả lời được. Thử lại sau ít phút, hoặc dán link RSS.")]
     Directory,
     #[error("Không tải được âm thanh: mạng bị ngắt. Bấm Thử lại để tải lại.")]
@@ -106,6 +117,22 @@ pub enum ApiError {
     YoutubeAudio(String),
     #[error("YouTube đang tạm giới hạn mạng của bạn nên chưa lấy được phụ đề và âm thanh. Chờ một lúc rồi dán lại link, hoặc chọn file phụ đề.")]
     YoutubeLimited,
+    #[error("Đặt tên cho danh sách trước đã.")]
+    ListName,
+    #[error("Playlist này do YouTube tự tạo riêng cho từng người xem, nên Torii không đọc được. Dán link một playlist có sẵn trên kênh.")]
+    PlaylistMix,
+    #[error("Danh sách này phải đăng nhập YouTube mới xem được, nên Torii không đọc được.")]
+    PlaylistSignIn,
+    #[error("Không mở được playlist này. Có thể nó để riêng tư, đã bị xoá, hoặc link bị thiếu.")]
+    PlaylistGone,
+    #[error("Playlist này chưa có video nào xem được.")]
+    PlaylistEmpty,
+    #[error("Không đọc được playlist vì mất mạng. Kiểm tra mạng rồi thử lại.")]
+    PlaylistOffline,
+    #[error("YouTube đang tạm giới hạn mạng của bạn nên chưa đọc được playlist. Chờ một lúc rồi thử lại.")]
+    PlaylistLimited,
+    #[error("Không đọc được playlist này ({0}). Thử lại sau ít phút.")]
+    PlaylistUnread(String),
     #[error("Chưa tải {0}. Vào Cài đặt, mục Từ điển và mô hình, để tải về.")]
     ModelMissing(String),
     #[error("Windows không cho phép {0}. Lựa chọn của bạn vẫn được lưu.")]
@@ -166,6 +193,8 @@ pub struct Api {
     covers: std::path::PathBuf,
     /// Podcasts opened since the start that the learner does not follow.
     opened: Opened,
+    /// Where the feeds of YouTube channels are.
+    youtube: String,
 }
 
 impl Api {
@@ -175,7 +204,7 @@ impl Api {
         std::fs::create_dir_all(data_dir).map_err(|e| ApiError::File { path: data_dir.display().to_string(), reason: e.to_string() })?;
         let store = Store::open(&data_dir.join("fukikae.sqlite"))?;
         podcasts::sweep(data_dir);
-        Ok(Api { data_dir: data_dir.to_path_buf(), store, dict: None, analyzer: None, covers: std::env::temp_dir().join("fukikae-covers"), opened: Opened::default() })
+        Ok(Api { data_dir: data_dir.to_path_buf(), store, dict: None, analyzer: None, covers: std::env::temp_dir().join("fukikae-covers"), opened: Opened::default(), youtube: fukikae_youtube::channel::YOUTUBE.into() })
     }
 
     pub fn load_dictionary(&mut self, file: &Path) -> Result<()> {
@@ -441,11 +470,13 @@ impl Api {
 
     pub fn home(&self, now: DateTime<Utc>) -> Result<HomeDto> {
         let due = self.store.due_cards(now, self.daily_cards()?)?;
+        let library = self.library()?;
         Ok(HomeDto {
             due_count: due.len(),
             due_words: due.iter().take(3).map(|d| DueWordDto { lemma: d.lemma.clone(), reading: d.reading.clone(), example: d.example.as_ref().map(|e| e.ja.clone()) }).collect(),
             current: self.current_line()?,
-            library: self.library()?,
+            next: self.next_at_home(&library)?,
+            library,
         })
     }
 
@@ -531,8 +562,14 @@ impl Api {
         Ok(ClipDto { source_id: c.source_id, media_path: self.media_path(c.kind, c.media_path), start_ms: c.start_ms, end_ms: c.end_ms })
     }
 
-    pub fn set_progress(&self, source_id: i64, line_id: i64) -> Result<()> {
-        Ok(self.store.set_progress(source_id, line_id, Utc::now())?)
+    /// `growing` says that captions are still being made, so the last Line is not the last one yet.
+    pub fn set_progress(&self, source_id: i64, line_id: i64, growing: bool) -> Result<()> {
+        let now = Utc::now();
+        self.store.set_progress(source_id, line_id, now)?;
+        if !growing {
+            self.store.finish_at_last_line(source_id, line_id, now)?;
+        }
+        Ok(())
     }
 
     pub fn set_offset(&self, source_id: i64, offset_ms: i64) -> Result<()> {
@@ -696,8 +733,12 @@ impl ApiError {
     /// Why a YouTube video's audio was refused. "Too many requests" and the bot check are about
     /// the learner's network, not the video, and pass with time.
     pub fn youtube_audio(reason: String) -> Self {
-        if reason.contains("not a bot") || reason.contains("429") { ApiError::YoutubeLimited } else { ApiError::YoutubeAudio(reason) }
+        if limited(&reason) { ApiError::YoutubeLimited } else { ApiError::YoutubeAudio(reason) }
     }
+}
+
+fn limited(reason: &str) -> bool {
+    reason.contains("not a bot") || reason.contains("429")
 }
 
 fn youtube_tracks(ja: Option<Vec<fukikae_core::subtitle::Cue>>, vi: Option<Vec<fukikae_core::subtitle::Cue>>) -> Vec<import::PreparedTrack> {
@@ -747,7 +788,7 @@ pub fn fetch_youtube(video_id: &str, ytdlp: Option<&YtDlp>, work: &Path, refused
     match fukikae_youtube::fetch(video_id) {
         Ok(c) => Ok(c),
         Err(YtError::Network(e) | YtError::Disk(e)) => Err(ApiError::YoutubeNetwork(e)),
-        Err(e @ (YtError::Unplayable(_) | YtError::Changed(_) | YtError::Cancelled)) => {
+        Err(e @ (YtError::Unplayable(_) | YtError::Changed(_) | YtError::Missing(_) | YtError::Cancelled)) => {
             refused(&format!("the built-in reader: {e}"));
             Ok(no_captions(video_id))
         }
@@ -771,6 +812,6 @@ pub fn youtube_audio(video_id: &str, ytdlp: Option<&YtDlp>, dir: &Path, progress
     res.map_err(|e| match e {
         YtError::Cancelled => ApiError::Cancelled,
         YtError::Network(m) | YtError::Disk(m) => ApiError::YoutubeNetwork(m),
-        YtError::Unplayable(m) | YtError::Changed(m) => ApiError::youtube_audio(m),
+        YtError::Unplayable(m) | YtError::Changed(m) | YtError::Missing(m) => ApiError::youtube_audio(m),
     })
 }

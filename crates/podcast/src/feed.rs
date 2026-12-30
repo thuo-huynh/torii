@@ -20,6 +20,8 @@ pub struct Feed {
     pub about: String,
     /// Newest first.
     pub episodes: Vec<Episode>,
+    /// False when there are older Episodes that were not asked for.
+    pub complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -191,5 +193,6 @@ pub fn parse(xml: &str, feed_url: &str) -> Result<Feed> {
         art: picture(channel).or_else(old_picture),
         about: plain(&text(channel, "", "description")),
         episodes: dated.into_iter().map(|(_, e)| e).collect(),
+        complete: true,
     })
 }

@@ -337,7 +337,7 @@ pub enum CaptionMedia {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PodcastDto {
-    /// Address of its feed, which is what names it.
+    /// Address of its feed or YouTube channel, which is what names it.
     pub feed: String,
     pub title: String,
     pub author: String,
@@ -348,6 +348,8 @@ pub struct PodcastDto {
     /// When a followed Podcast was last read.
     pub read_at: Option<DateTime<Utc>>,
     pub episodes: Vec<EpisodeDto>,
+    /// There are older Episodes to ask for.
+    pub more: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -357,7 +359,7 @@ pub struct EpisodeDto {
     pub title: String,
     pub duration_ms: Option<u64>,
     pub published_at: Option<DateTime<Utc>>,
-    /// False when it is only a video.
+    /// False when a feed has only a video of it, which Torii does not play.
     pub has_audio: bool,
     /// The feed links to a transcript that may have times.
     pub has_transcript: bool,

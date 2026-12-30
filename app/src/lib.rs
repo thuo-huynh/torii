@@ -1255,6 +1255,7 @@ pub fn run() {
             podcasts::podcast,
             podcasts::read_podcast,
             podcasts::search_podcasts,
+            podcasts::search_channels,
             podcasts::podcast_art,
             podcasts::refresh_podcasts,
             podcasts::follow_podcast,

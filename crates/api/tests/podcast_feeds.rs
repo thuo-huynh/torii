@@ -10,8 +10,8 @@ use fukikae_media::Ffmpeg;
 fn try_feed(link: &str) -> Result<String, String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let api = Api::open(dir.path()).map_err(|e| e.to_string())?;
-    let feed = api.feed_to_read(link).map_err(|e| e.to_string())?;
-    let reading = feed.read().map_err(|e| e.to_string())?;
+    let feed = api.feed_to_read(link, false).map_err(|e| e.to_string())?;
+    let reading = feed.read(&|| Ok(None)).map_err(|e| e.to_string())?;
     api.feed_was_read(&feed, reading, Utc::now()).map_err(|e| e.to_string())?;
     let show = api.podcast(link).map_err(|e| e.to_string())?.ok_or("not kept")?;
     let words: String = show.episodes.iter().take(20).map(|e| e.title.as_str()).chain([show.about.as_str()]).collect();

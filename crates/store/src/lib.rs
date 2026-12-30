@@ -306,6 +306,8 @@ CREATE TABLE podcast_source(
   audio_url TEXT NOT NULL,
   art_url TEXT
 );
+"#, r#"
+ALTER TABLE podcast ADD COLUMN complete INTEGER NOT NULL DEFAULT 1;
 "#];
 
 /// A text column without copying it.

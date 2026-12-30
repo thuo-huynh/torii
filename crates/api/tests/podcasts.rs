@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, Utc};
-use fukikae_api::{Api, ApiError, CaptionMedia, EpisodeAdded, EpisodeDto, OriginDto, PodcastDto, Reading, StudyEpisode};
+use fukikae_api::{Api, ApiError, CaptionMedia, EpisodeAdded, EpisodeDto, OriginDto, PodcastDto, Reading, StudyEpisode, WasRead};
 use fukikae_media::Ffmpeg;
 
 #[derive(Clone, Default)]
@@ -134,8 +134,8 @@ fn read(api: &Api, link: &str) -> Result<PodcastDto, ApiError> {
 }
 
 fn read_at(api: &Api, link: &str, at: DateTime<Utc>) -> Result<PodcastDto, ApiError> {
-    let feed = api.feed_to_read(link)?;
-    let reading = feed.read()?;
+    let feed = api.feed_to_read(link, false)?;
+    let reading = feed.read(&|| Ok(None))?;
     api.feed_was_read(&feed, reading, at)?;
     Ok(api.podcast(link)?.unwrap())
 }
@@ -509,15 +509,15 @@ fn a_feed_that_has_not_changed_is_not_sent_again_and_one_that_fails_keeps_its_li
     api.follow(&link, Utc::now()).unwrap();
     read(&api, &link).unwrap();
 
-    let again = api.feeds_to_read().unwrap().remove(0);
-    let reading = again.read().unwrap();
-    assert!(matches!(reading, Reading::Same));
+    let again = api.feeds_to_read(true).unwrap().remove(0);
+    let reading = again.read(&|| Ok(None)).unwrap();
+    assert!(matches!(reading, WasRead::Feed(Reading::Same)));
     let at = Utc::now() + Duration::hours(1);
     api.feed_was_read(&again, reading, at).unwrap();
     assert_eq!(api.podcasts().unwrap().followed[0].read_at, at);
 
     p.server.put("/feed", "<html>503</html>");
-    assert!(api.feeds_to_read().unwrap()[0].read().is_err());
+    assert!(api.feeds_to_read(true).unwrap()[0].read(&|| Ok(None)).is_err());
     assert_eq!(titles(&api.podcast(&link).unwrap().unwrap()), ["第1話"]);
 }
 
@@ -528,8 +528,8 @@ fn a_reading_that_ends_after_unfollowing_does_not_follow_again() {
     let link = p.server.feed(&item(&p.server, "1", ""));
     read(&api, &link).unwrap();
     api.follow(&link, Utc::now()).unwrap();
-    let feed = api.feeds_to_read().unwrap().remove(0);
-    let reading = feed.read().unwrap();
+    let feed = api.feeds_to_read(true).unwrap().remove(0);
+    let reading = feed.read(&|| Ok(None)).unwrap();
     api.unfollow(&link).unwrap();
     api.feed_was_read(&feed, reading, Utc::now()).unwrap();
     assert!(api.podcasts().unwrap().followed.is_empty());

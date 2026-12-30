@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use fukikae_core::subtitle::Cue;
 
+pub mod channel;
 pub mod ytdlp;
 use serde_json::{json, Value};
 
@@ -23,6 +24,9 @@ pub enum YtError {
     /// The response no longer has the shape this adapter knows.
     #[error("unexpected response: {0}")]
     Changed(String),
+    /// There is no such channel, or it has no videos.
+    #[error("nothing there: {0}")]
+    Missing(String),
     #[error("cancelled")]
     Cancelled,
     #[error("disk: {0}")]

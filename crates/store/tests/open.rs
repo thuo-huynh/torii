@@ -10,6 +10,6 @@ fn reopening_a_database_keeps_data_and_does_not_rerun_migrations() {
         s.set_setting("theme", "dark").unwrap();
     }
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 3);
+    assert_eq!(s.schema_version().unwrap(), 4);
     assert_eq!(s.setting("theme").unwrap().as_deref(), Some("dark"));
 }

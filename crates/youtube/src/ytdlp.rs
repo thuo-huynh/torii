@@ -206,6 +206,13 @@ impl YtDlp {
         }
     }
 
+    /// What yt-dlp says about a search page of YouTube, as JSON.
+    pub(crate) fn search_page(&self, url: &str, most: usize) -> Result<String, YtError> {
+        let mut c = self.command();
+        c.args(["--flat-playlist", "-J", "-I", &format!("1:{most}"), "--extractor-args", "youtube:lang=ja", "--", url]);
+        self.run(c, &mut |_| {}, &AtomicBool::new(false))
+    }
+
     /// Updates yt-dlp in place (`-U`), so a fix for a YouTube change reaches the learner.
     pub fn update(&self) -> Result<(), YtError> {
         let mut c = Command::new(&self.exe);

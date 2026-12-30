@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use fukikae_youtube::ytdlp::{classify, parse_progress, pick_tracks, YtDlp};
+use fukikae_youtube::ytdlp::{classify, parse_listing, parse_progress, pick_tracks, YtDlp};
 use fukikae_youtube::{Kind, YtError};
 
 fn fixture(name: &str) -> String {
@@ -75,6 +75,18 @@ fn a_manual_japanese_track_wins_and_machine_vietnamese_is_skipped() {
 
     assert_eq!(p.ja, Some((Kind::Manual, "ja".to_string())));
     assert_eq!(p.vi, None);
+}
+
+#[test]
+fn a_playlist_is_listed_in_order_without_the_videos_that_are_gone() {
+    let l = parse_listing(&fixture("ytdlp-playlist.json")).unwrap();
+
+    assert_eq!((l.id.as_str(), l.title.as_str(), l.total, l.read), ("PLtorii0001", "やさしい日本語", Some(812), 4));
+    assert_eq!(l.avatar.as_deref(), Some("https://yt3.example/a"));
+    assert_eq!(l.videos.iter().map(|v| (v.id.as_str(), v.duration_ms)).collect::<Vec<_>>(), [("aaaaaaaaaa1", Some(235_000)), ("aaaaaaaaaa3", Some(61_500))]);
+    assert_eq!(l.videos[0].timestamp, Some(1_767_052_800));
+    assert_eq!(l.videos[1].availability.as_deref(), Some("subscriber_only"));
+    assert!(matches!(parse_listing("null"), Err(YtError::Changed(_))));
 }
 
 #[test]
@@ -168,4 +180,20 @@ fn live_ytdlp_captions_and_audio() {
     let len = std::fs::metadata(&file).unwrap().len();
     println!("audio {} {len} bytes", file.display());
     assert!(len > 50_000);
+}
+
+/// Needs youtube.com and a real yt-dlp, like the test above.
+#[test]
+#[ignore]
+fn live_ytdlp_playlist() {
+    let list = std::env::var("FUKIKAE_YT_LIST").unwrap_or_else(|_| "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI".into());
+    let y = YtDlp { exe: std::env::var("FUKIKAE_YTDLP").unwrap_or_else(|_| "yt-dlp".into()).into(), ffmpeg_dir: None };
+
+    let l = y.list(&format!("https://www.youtube.com/playlist?list={list}"), 1, 5).unwrap();
+    println!("{} {:?} {:?}", l.title, l.total, l.videos);
+    assert_eq!((l.id, l.read), (list, 5));
+
+    let gone = y.list("https://www.youtube.com/playlist?list=PLnotexistingplaylist000000000000", 1, 5);
+    println!("{gone:?}");
+    assert!(gone.is_err());
 }

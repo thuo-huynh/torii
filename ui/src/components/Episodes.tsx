@@ -1,7 +1,7 @@
 // Pieces of the Podcast screens: a picture from a feed, one Episode, its download.
 import { memo, useEffect, useState } from "react";
 import { api, errorText, mediaUrl } from "../api";
-import { useEpisodes, type Download } from "../episodes";
+import { isChannel, useEpisodes, type Download } from "../episodes";
 import { Icon } from "../Icons";
 import { fmtTime, formatBytes } from "../lib";
 import type { Episode } from "../types";
@@ -42,8 +42,16 @@ export function DownloadBar({ download: d }: { download: Download }) {
   const { stop } = useEpisodes();
   const pct = d.total ? Math.min(100, Math.floor((d.done / d.total) * 100)) : 0;
   // All of it is here and ffmpeg makes it ready to play.
+  if (d.youtube && !d.waiting)
+    return (
+      <div className="job-bar" role="status">
+        <span className="small">Đang lấy phụ đề từ YouTube, có thể mất vài chục giây</span>
+      </div>
+    );
   const text = d.waiting
-    ? "Đang chờ bộ xử lý âm thanh tải xong rồi tự tải tập này"
+    ? d.youtube
+      ? "Đang chờ phần lấy phụ đề YouTube tải xong rồi tự mở tập này"
+      : "Đang chờ bộ xử lý âm thanh tải xong rồi tự tải tập này"
     : !d.running
       ? "Đang chờ tới lượt tải"
       : d.total && d.done >= d.total
@@ -64,7 +72,7 @@ export function DownloadBar({ download: d }: { download: Download }) {
           Dừng
         </button>
       </div>
-      {d.waiting && <ModelOffer id="ffmpeg" what="bộ xử lý âm thanh" />}
+      {d.waiting && (d.youtube ? <ModelOffer id="ytdlp" what="phần lấy phụ đề YouTube" /> : <ModelOffer id="ffmpeg" what="bộ xử lý âm thanh" />)}
     </>
   );
 }
@@ -97,9 +105,12 @@ export const EpisodeRow = memo(function EpisodeRow({ feed, episode: e, from, art
         </span>
       </div>
       <div className="acts">
-        <button className="btn btn-quiet sm" type="button" aria-expanded={open} aria-label={`Giới thiệu tập ${e.title}`} onClick={show}>
-          Giới thiệu
-        </button>
+        {/* YouTube does not say it in a channel's list. */}
+        {!isChannel(feed) && (
+          <button className="btn btn-quiet sm" type="button" aria-expanded={open} aria-label={`Giới thiệu tập ${e.title}`} onClick={show}>
+            Giới thiệu
+          </button>
+        )}
         {e.sourceId != null ? (
           <a className="btn btn-quiet sm" href={href({ name: "study", id: e.sourceId })} aria-label={`Mở ${e.title}`}>
             Mở

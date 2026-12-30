@@ -37,9 +37,10 @@ export const api = {
   podcasts: () => invoke<Podcasts>("podcasts"),
   /** A Podcast as it was last read; null when it has to be read first. */
   podcast: (feed: string) => invoke<Podcast | null>("podcast", { feed }),
-  /** Asks the Podcast's server. */
-  readPodcast: (link: string) => invoke<Podcast>("read_podcast", { link }),
+  /** Asks the Podcast's server, with `older` for more old Episodes than before. */
+  readPodcast: (link: string, older = false) => invoke<Podcast>("read_podcast", { link, older }),
   searchPodcasts: (name: string) => invoke<FoundPodcast[]>("search_podcasts", { name }),
+  searchChannels: (name: string) => invoke<FoundPodcast[]>("search_channels", { name }),
   /** The picture at an address in a feed, as a file on disk. */
   podcastArt: (address: string) => invoke<string>("podcast_art", { address }),
   /** Reads every followed Podcast; answers how many could not be read. */

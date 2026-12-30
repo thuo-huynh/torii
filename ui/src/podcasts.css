@@ -6,6 +6,10 @@
 .show b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45}
 .show:hover b{color:var(--accent-text)}
 .new-mark{align-self:flex-start;padding:1px 9px;margin-right:8px;border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600}
+.on-youtube{align-self:flex-start;padding:1px 9px;border:1px solid var(--edge);border-radius:var(--r-full);font-size:13px;white-space:nowrap}
+.found{display:flex;flex-direction:column;gap:14px;margin:18px 0 28px}
+.found>.btn{align-self:flex-start}
+.older{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px}
 .has-text{margin-left:10px;padding:1px 9px;border:1px solid var(--edge);border-radius:var(--r-full);font-size:13px;white-space:nowrap}
 
 .show-head{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}

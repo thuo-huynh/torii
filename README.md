@@ -27,7 +27,7 @@
 ## Five kinds of source
 
 - **YouTube link**: the video plays in YouTube's own player inside the app and the lines follow it. Japanese captions are read from YouTube (made by the uploader first, auto-generated otherwise), Vietnamese ones too when the video has them. A video without Japanese captions gets them by itself: Torii fetches only its audio (never the video), a speech model writes the lines on your computer, Hy-MT2 adds the Vietnamese side, and the audio is deleted afterwards. The first time, it asks once to download the two models.
-- **Podcast**: search Japanese podcasts by name or paste an RSS link, follow the ones you like, and press *Học* on an episode. Torii downloads its audio, reads the transcript in the feed when there is one with times (otherwise the speech model writes the lines on your computer), and opens it in the same study screen. The audio stays on your computer until you delete the episode, so you can study it offline.
+- **Podcast**: search Japanese podcasts by name or paste an RSS link, follow the ones you like, and press *Học* on an episode. Torii downloads its audio, reads the transcript in the feed when there is one with times (otherwise the speech model writes the lines on your computer), and opens it in the same study screen. The audio stays on your computer until you delete the episode, so you can study it offline. The same search finds YouTube channels, for podcasts that are only there: follow one the same way, and its episodes open like any YouTube video.
 - **Video on your computer** with `.srt .ass .vtt` subtitles, or subtitles inside an `.mkv`.
 - **PDF** with horizontal Japanese text: the page shows on the left, its sentences on the right. Vertical (tategaki) and scanned image-only PDFs are not supported yet, and the app says so.
 - **Pasted text**: paste any Japanese text, and it opens as sentences in the same reading view.
@@ -156,7 +156,7 @@ If a step fails, nothing is published: use **Re-run failed jobs** in the Actions
 - [FFmpeg](https://ffmpeg.org) (LGPL build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)) to read video.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) to read YouTube captions and fetch audio; the app keeps its copy up to date.
 - [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD-3-Clause / Apache-2.0, build from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) to read PDF text.
-- Podcasts are searched in Apple's public podcast directory and downloaded from the address in each feed. The recordings belong to their makers.
+- Podcasts are searched in Apple's public podcast directory and on YouTube. Episodes from a feed are downloaded from the address in it. The recordings belong to their makers.
 - YouTube videos play in YouTube's embedded player under YouTube's terms; Torii never downloads the video. For a video without Japanese captions it fetches the audio only, to write the subtitles, and deletes it afterwards. This goes against YouTube's terms; use it for personal study only.
 - Fonts: Bricolage Grotesque, Be Vietnam Pro, JetBrains Mono, BIZ UDPGothic and BIZ UDPMincho, SIL Open Font License.
 - The look borrows ideas from [Kumo](https://github.com/thuo-huynh/kumo), a music player by the same author.

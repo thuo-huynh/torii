@@ -8,7 +8,7 @@ export default function Privacy() {
       <div className="narrow prose">
         <h1>Riêng tư</h1>
         <h2>App Torii</h2>
-        <p>Thư viện, từ đã lưu và bản ghi âm nằm trên máy bạn. App không có tài khoản và không gửi chúng đi đâu. App chỉ vào mạng để tải từ điển và mô hình, và khi bạn mở link YouTube.</p>
+        <p>Thư viện, từ đã lưu và bản ghi âm nằm trên máy bạn. App không có tài khoản và không gửi chúng đi đâu. App chỉ vào mạng để tải từ điển và mô hình, để kiểm tra bản mới, và khi bạn dùng YouTube hoặc podcast. Tên podcast bạn tìm được gửi tới Apple và YouTube.</p>
         <h2>Trang web này</h2>
         <p>Trang không có tài khoản và không có cookie theo dõi. Khi bạn viết góp ý, bình luận hoặc bình chọn, trang giữ lại:</p>
         <ul>

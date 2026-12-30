@@ -1,4 +1,4 @@
-//! Every suggested Podcast on the real network, the way a learner takes one: read, download,
+//! Every suggested Podcast with a feed on the real network, the way a learner takes one: read, download,
 //! ready to play. Run it by hand after a change to `starters.json`:
 //! `cargo test -p fukikae-api --test podcast_feeds -- --ignored --nocapture`. `TORII_FEEDS` tries other feeds, one on each line.
 use std::sync::atomic::AtomicBool;
@@ -42,7 +42,7 @@ fn try_feed(link: &str) -> Result<String, String> {
 #[ignore = "needs the hosts of the podcasts"]
 fn every_suggested_podcast_can_be_studied() {
     let others = std::env::var("TORII_FEEDS").unwrap_or_default();
-    let feeds: Vec<String> = if others.trim().is_empty() { starters().into_iter().map(|s| s.feed).collect() } else { others.split_whitespace().map(String::from).collect() };
+    let feeds: Vec<String> = if others.trim().is_empty() { starters().into_iter().map(|s| s.feed).filter(|f| !f.starts_with("https://www.youtube.com/")).collect() } else { others.split_whitespace().map(String::from).collect() };
     let mut failed = 0;
     for feed in &feeds {
         match try_feed(feed) {

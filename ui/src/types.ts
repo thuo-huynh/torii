@@ -172,7 +172,7 @@ export interface Episode {
   title: string;
   durationMs: number | null;
   publishedAt: string | null;
-  /** False when it is only a video. */
+  /** False when a feed has only a video of it, which Torii does not play. */
   hasAudio: boolean;
   /** The feed links to a transcript that may have times. */
   hasTranscript: boolean;
@@ -180,7 +180,7 @@ export interface Episode {
   sourceId: number | null;
 }
 
-/** One Podcast; `feed`, the address of its feed, is what names it. `art` is an address too. */
+/** One Podcast; `feed`, the address of its feed or YouTube channel, is what names it. `art` is an address too. */
 export interface Podcast {
   feed: string;
   title: string;
@@ -191,6 +191,8 @@ export interface Podcast {
   /** When a followed Podcast was last read. */
   readAt: string | null;
   episodes: Episode[];
+  /** There are older Episodes to ask for. */
+  more: boolean;
 }
 
 /** What the Podcast screen shows without the network. */

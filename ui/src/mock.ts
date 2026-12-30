@@ -82,6 +82,7 @@ const SHOW: Podcast = {
   about: "毎週、日本の生活や文化について、ゆっくり話します。初級から中級の人におすすめです。",
   followed: true,
   readAt: new Date().toISOString(),
+  more: false,
   episodes: Array.from({ length: COUNT }, (_, i) => ({
     key: `e${i}`,
     title: `第${COUNT - i}回 ${["京都の朝の話", "電車で会った人", "冬の食べ物", "引っ越しの準備"][i % 4]}`,
@@ -92,6 +93,18 @@ const SHOW: Podcast = {
     isNew: i < 2,
     sourceId: i === 3 ? 5 : null,
   })),
+};
+/** A YouTube channel: dates only for the newest videos, and more to load. */
+const CHANNEL: Podcast = {
+  ...SHOW,
+  feed: "https://www.youtube.com/channel/UCmpkIzF3xFzhPez7gXOyhVg",
+  title: "ことばのラジオ",
+  author: "@kotoba",
+  art: "/sample/torii.jpg",
+  followed: false,
+  readAt: null,
+  more: true,
+  episodes: SHOW.episodes.map((e, i) => ({ ...e, publishedAt: i < 5 ? e.publishedAt : null, hasAudio: true, hasTranscript: false, isNew: false })),
 };
 const other = (title: string, author: string, art: string) => ({ feed: `https://example.com/${title}`, title, author, art });
 
@@ -237,7 +250,10 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
       });
     case "podcast":
     case "read_podcast":
-      return r(SHOW);
+      return r(String(a.feed ?? a.link).includes("youtube.com/") ? { ...CHANNEL, more: !a.older } : SHOW);
+    case "search_channels":
+      if (a.name === "429") throw "YouTube đang tạm giới hạn mạng của bạn. Chờ một lúc rồi thử lại.";
+      return r(a.name === "0" ? [] : [CHANNEL]);
     case "search_podcasts":
       if (a.name === "403") throw "Danh bạ podcast đang từ chối hoặc không trả lời. Thử lại sau ít phút, hoặc dán link RSS của podcast.";
       return r(a.name === "0" ? [] : [other("やさしい日本語の時間", "山田 花", "/sample/fuji.jpg"), other("旅するラジオ", "佐藤 健", "/sample/train.jpg"), other("朝の一話", "鈴木 一", "/sample/torii.jpg")]);

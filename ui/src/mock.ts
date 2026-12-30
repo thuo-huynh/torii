@@ -125,6 +125,9 @@ let reviewed = 0;
 /** `?set=theme:light,theme_day:paper` opens the preview with those settings. */
 const settings: Record<string, string> = Object.fromEntries((location.search.match(/set=([^&]+)/)?.[1] ?? "").split(",").filter(Boolean).map((kv) => decodeURIComponent(kv).split(/:(.*)/)));
 
+/** What was recorded since the page opened. */
+let recordings: { id: number; lineId: number; path: string }[] = [];
+
 export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}): Promise<T> {
   const r = (x: unknown) => x as T;
   switch (cmd) {
@@ -226,7 +229,15 @@ export async function mockInvoke<T>(cmd: string, a: Record<string, unknown> = {}
       return r(u);
     }
     case "recordings":
-      return r([]);
+      return r(recordings.filter((x) => x.lineId === a.lineId).slice(0, 3));
+    case "save_recording": {
+      const path = URL.createObjectURL(new Blob([new Uint8Array(a.webm as number[])], { type: "audio/webm" }));
+      recordings.unshift({ id: recordings.length ? recordings[0].id + 1 : 1, lineId: a.lineId as number, path });
+      return r(recordings[0]);
+    }
+    case "delete_recording":
+      recordings = recordings.filter((x) => x.id !== a.id);
+      return r(null);
     case "model_auto": {
       const state = (location.search.match(/auto=(\w+)/)?.[1] ?? "idle") as AutoDownload["state"];
       const d: AutoDownload = { state, id: state === "downloading" ? (((location.search.match(/parts=(\w+)/)?.[1] as PartId | undefined) ?? "speech")) : null, done: 402_000_000, total: 2_812_000_000, shortBy: 734_000_000, error: state === "failed" ? "Không ghi được mô hình ra ổ đĩa: Access is denied. Kiểm tra dung lượng trống." : null };

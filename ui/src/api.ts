@@ -75,6 +75,7 @@ export const api = {
   attachSubtitles: (sourceId: number, paths: string[]) => invoke<void>("attach_subtitles", { sourceId, paths }),
   dictation: (lineId: number, typed: string) => invoke<Dictation>("dictation", { lineId, typed }),
   saveRecording: (lineId: number, webm: number[]) => invoke<Recording>("save_recording", { lineId, webm }),
+  deleteRecording: (id: number) => invoke<void>("delete_recording", { id }),
   recordings: (lineId: number) => invoke<Recording[]>("recordings", { lineId }),
   deleteSource: (id: number) => invoke<void>("delete_source", { id }),
   study: (id: number) => invoke<Study>("study", { id }),

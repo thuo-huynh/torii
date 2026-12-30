@@ -753,6 +753,12 @@ impl Store {
         Ok(q.query_map([line_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Forgets one Recording and returns its path (the caller deletes the file). None if it is
+    /// already gone.
+    pub fn delete_recording(&self, id: i64) -> Result<Option<String>> {
+        Ok(self.conn.query_row("DELETE FROM recording WHERE id = ?1 RETURNING path", [id], |r| r.get(0)).optional()?)
+    }
+
     /// Paths of every Recording of a Source's Lines.
     pub fn source_recordings(&self, source_id: i64) -> Result<Vec<String>> {
         let mut q = self.conn.prepare(

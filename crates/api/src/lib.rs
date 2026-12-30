@@ -468,6 +468,14 @@ impl Api {
         Ok(self.store.recordings(line_id)?.into_iter().map(|(id, rel)| RecordingDto { id, path: self.data_dir.join(rel).display().to_string() }).collect())
     }
 
+    /// Removes one Recording and its file. One that is already gone is not an error.
+    pub fn delete_recording(&self, id: i64) -> Result<()> {
+        if let Some(rel) = self.store.delete_recording(id)? {
+            let _ = std::fs::remove_file(self.data_dir.join(rel));
+        }
+        Ok(())
+    }
+
     pub fn home(&self, now: DateTime<Utc>) -> Result<HomeDto> {
         let due = self.store.due_cards(now, self.daily_cards()?)?;
         let library = self.library()?;

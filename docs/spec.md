@@ -142,7 +142,10 @@ Tokens are not stored. They are recomputed from `line.text` (fast), then Reading
 
 ### 5.9 Shadowing (M4)
 - Video pauses after each Line. S starts/stops recording (getUserMedia in WebView2; handle denied permission with the Windows privacy settings message).
-- Save as .webm under the data folder; keep the newest 3 per Line. Show both waveforms; "Nghe gốc" plays the Line clip, "Nghe lại mình" plays the latest recording. No scoring.
+- Save as .webm under the data folder; keep the newest 3 per Line. Each Recording is a row with its waveform, a button to hear it and one to delete it. No scoring.
+- Deleting is immediate with 5 s to undo; the file is removed when that ends. A new Recording made meanwhile ends it early, so that keeping three never pushes out one more.
+- While recording: a live waveform with the time so far, and "Huỷ", which saves nothing. If the microphone has heard nothing 2 s after the start, the panel says to check it.
+- Starting a Recording stops the video, the offline voice and any Recording being played. Going to another Line, or leaving Shadowing, stops it and keeps it for the Line it was made for.
 - PDF and text Sources: the Line is read by VOICEVOX instead of an original clip; without the voice Model the mode explains it needs one.
 
 ### 5.10 Dictation (M4)

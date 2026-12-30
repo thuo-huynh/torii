@@ -1,0 +1,49 @@
+{
+ "id": "PLtorii0001",
+ "title": "やさしい日本語",
+ "description": "",
+ "channel": "にほんごの森",
+ "channel_id": "UCx",
+ "uploader_id": null,
+ "playlist_count": 812,
+ "_type": "playlist",
+ "thumbnails": [
+  {
+   "url": "https://yt3.example/a",
+   "id": "avatar_uncropped"
+  }
+ ],
+ "entries": [
+  {
+   "_type": "url",
+   "id": "aaaaaaaaaa1",
+   "title": "第1回 あいさつ",
+   "duration": 235,
+   "timestamp": 1767052800,
+   "availability": null,
+   "live_status": null
+  },
+  {
+   "_type": "url",
+   "id": "aaaaaaaaaa2",
+   "title": "[Private video]",
+   "duration": null,
+   "timestamp": null
+  },
+  {
+   "_type": "url",
+   "id": "aaaaaaaaaa3",
+   "title": "第2回 会員限定",
+   "duration": 61.5,
+   "timestamp": null,
+   "availability": "subscriber_only",
+   "live_status": null
+  },
+  {
+   "_type": "url",
+   "id": "aaaaaaaaaa4",
+   "title": "[Deleted video]",
+   "duration": null
+  }
+ ]
+}

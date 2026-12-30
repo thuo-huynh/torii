@@ -144,6 +144,21 @@ fn when_the_feed_no_longer_reaches_back_the_channel_is_listed() {
 }
 
 #[test]
+fn when_the_feed_is_out_of_order_the_channel_is_listed_and_dates_stay() {
+    let p = Place::new();
+    p.videos((1..=3).rev());
+    p.feed((1..=3).rev());
+    let api = p.api();
+    p.read(&api, &address(), false).unwrap();
+    api.follow(&address(), Utc::now()).unwrap();
+    p.videos((1..=4).rev());
+    *p.feed.lock().unwrap() = (503, String::new());
+    let show = p.read(&api, &address(), false).unwrap();
+    assert_eq!(titles(&show), ["第4回", "第3回", "第2回", "第1回"]);
+    assert_eq!(show.episodes.iter().map(|e| (e.is_new, e.published_at.is_some())).collect::<Vec<_>>(), [(true, false), (false, true), (false, true), (false, true)]);
+}
+
+#[test]
 fn older_videos_of_a_followed_channel_are_not_new() {
     let p = Place::new();
     p.videos((1..=130).rev());

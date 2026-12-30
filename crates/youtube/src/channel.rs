@@ -132,10 +132,17 @@ pub fn newest(base: &str, id: &str) -> Result<Vec<Video>, YtError> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(20))).build().into();
     // YouTube keeps this list under the channel's own id with other letters in front.
     let address = format!("{base}/feeds/videos.xml?playlist_id=UULF{}", id.trim_start_matches("UC"));
-    let body = agent.get(&address).call().and_then(|mut r| r.body_mut().read_to_string()).map_err(|e| match e {
-        ureq::Error::StatusCode(404) => YtError::Missing("404".into()),
-        e => crate::net(e),
-    })?;
+    // Its feeds often say 5xx and answer a moment later.
+    let mut tries = 0;
+    let body = loop {
+        tries += 1;
+        match agent.get(&address).call().and_then(|mut r| r.body_mut().read_to_string()) {
+            Ok(body) => break body,
+            Err(ureq::Error::StatusCode(500..=599)) if tries < 3 => std::thread::sleep(std::time::Duration::from_secs(1)),
+            Err(ureq::Error::StatusCode(404)) => return Err(YtError::Missing("404".into())),
+            Err(e) => return Err(crate::net(e)),
+        }
+    };
     parse_newest(&body)
 }
 

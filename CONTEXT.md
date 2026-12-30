@@ -38,7 +38,7 @@ One video of a YouTube playlist in a Study list. It becomes a Source only when t
 _Avoid_: Track, item, lesson
 
 **Finished**:
-A Source studied up to its last Line. A Study list goes on with its first entry that is not Finished.
+A Source studied up to its last Line. It stays so when the learner goes back to the start. A Study list goes on with its first entry that is not Finished.
 _Avoid_: Done, completed, watched
 
 **Line**:

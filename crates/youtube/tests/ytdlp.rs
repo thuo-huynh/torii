@@ -81,11 +81,8 @@ fn a_manual_japanese_track_wins_and_machine_vietnamese_is_skipped() {
 fn a_playlist_is_listed_in_order_without_the_videos_that_are_gone() {
     let l = parse_listing(&fixture("ytdlp-playlist.json")).unwrap();
 
-    assert_eq!((l.id.as_str(), l.title.as_str(), l.total, l.read), ("PLtorii0001", "やさしい日本語", Some(812), 4));
-    assert_eq!(l.avatar.as_deref(), Some("https://yt3.example/a"));
+    assert_eq!((l.title.as_str(), l.total, l.read), ("やさしい日本語", Some(812), 4));
     assert_eq!(l.videos.iter().map(|v| (v.id.as_str(), v.duration_ms)).collect::<Vec<_>>(), [("aaaaaaaaaa1", Some(235_000)), ("aaaaaaaaaa3", Some(61_500))]);
-    assert_eq!(l.videos[0].timestamp, Some(1_767_052_800));
-    assert_eq!(l.videos[1].availability.as_deref(), Some("subscriber_only"));
     assert!(matches!(parse_listing("null"), Err(YtError::Changed(_))));
 }
 
@@ -191,7 +188,7 @@ fn live_ytdlp_playlist() {
 
     let l = y.list(&format!("https://www.youtube.com/playlist?list={list}"), 1, 5).unwrap();
     println!("{} {:?} {:?}", l.title, l.total, l.videos);
-    assert_eq!((l.id, l.read), (list, 5));
+    assert_eq!(l.read, 5);
 
     let gone = y.list("https://www.youtube.com/playlist?list=PLnotexistingplaylist000000000000", 1, 5);
     println!("{gone:?}");

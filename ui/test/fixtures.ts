@@ -37,6 +37,7 @@ export const item = (more: Partial<LibraryItem> = {}): LibraryItem => ({
   savedCount: 1,
   progressIdx: 1,
   lastStudiedAt: "2026-12-24T10:00:00Z",
+  finished: false,
   jaOrigin: "file",
   viOrigin: "machine",
   cover: null,
@@ -48,6 +49,7 @@ export const home = (more: Partial<Home> = {}): Home => ({
   dueWords: [{ lemma: "発見", reading: "はっけん", example: LINES[1].ja }],
   library: [item()],
   current: LINES[1],
+  next: null,
   ...more,
 });
 

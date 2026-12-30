@@ -14,6 +14,8 @@ export interface LibraryItem {
   savedCount: number;
   progressIdx: number | null;
   lastStudiedAt: string | null;
+  /** The learner has been at its last Line. */
+  finished: boolean;
   jaOrigin: Origin | null;
   viOrigin: Origin | null;
   /** A picture on disk, once there is one. */
@@ -27,7 +29,31 @@ export interface Home {
   library: LibraryItem[];
   /** The Line to go on with in the first Source of the library. */
   current: Line | null;
+  /** What a Study list goes on with, when that first Source is Finished. */
+  next: Next | null;
 }
+
+export interface StudyList {
+  id: number;
+  name: string;
+  total: number;
+  finished: number;
+  /** Made from a YouTube playlist. */
+  playlist: boolean;
+  /** The Source asked about is in it. */
+  has: boolean;
+}
+
+/** A Source, or a Playlist video that is not one yet. */
+export interface ListEntry { id: number; source: LibraryItem | null; videoId: string | null; title: string; durationMs: number | null; finished: boolean }
+
+export interface ListView { id: number; name: string; playlist: boolean; readAt: string | null; entries: ListEntry[] }
+
+/** What comes after a Source in a Study list; no `entry` when all the others are Finished. */
+export interface Next { listId: number; list: string; entry: ListEntry | null }
+
+/** `cutFrom`: how many videos the playlist has, when that is more than the app takes. */
+export interface PlaylistRead { listId: number; added: number; cutFrom: number | null }
 
 export interface Ruby { text: string; reading: string | null }
 

@@ -4,7 +4,7 @@ import { api, errorText, inTauri, onEvent } from "./api";
 import { Icon, IconSprite, type IconName } from "./Icons";
 import { AutoDownloadBar } from "./components/Models";
 import { ModelOffer, untilReady } from "./components/Jobs";
-import { importPlan } from "./lib";
+import { importPlan, linkNames } from "./lib";
 import { LibraryProvider, percent, useLibrary } from "./library";
 import { SettingsProvider, useSettings } from "./settings";
 import { Key, ShortcutListener, shown, useKeymap, useShortcut } from "./shortcuts";
@@ -18,6 +18,7 @@ import { EpisodesProvider } from "./episodes";
 import { Home } from "./screens/Home";
 import { Podcasts } from "./screens/Podcasts";
 import { LibraryScreen } from "./screens/Library";
+import { ListScreen } from "./screens/Lists";
 import { Study } from "./screens/Study";
 import { Review } from "./screens/Review";
 import { ThemeEditor } from "./screens/ThemeEditor";
@@ -29,6 +30,8 @@ import type { PartId } from "./types";
 /** What opening something needs, and how the learner is told that it is still downloading. */
 const NEEDS: Partial<Record<PartId, string>> = { ffmpeg: "bộ xử lý video", pdf: "bộ đọc PDF", ytdlp: "phần lấy phụ đề YouTube" };
 
+const PLAYLIST = "playlist YouTube";
+
 export type Importer = {
   busy: string | null;
   /** The Part a Source waits for; it opens by itself once that is downloaded. */
@@ -36,7 +39,12 @@ export type Importer = {
   stopWaiting: () => void;
   error: string | null;
   open: (paths: string[]) => void;
-  openYoutube: (link: string) => Promise<boolean>;
+  /** A video or a playlist. A video opened from a Study list keeps going in that list. */
+  openYoutube: (link: string, list?: number) => Promise<boolean>;
+  /** The link of a video just opened that names a playlist too. */
+  offered: string | null;
+  openPlaylist: (link: string) => Promise<boolean>;
+  refuseOffer: () => void;
   openText: (title: string, text: string) => Promise<string | null>;
   clearError: () => void;
 };
@@ -64,13 +72,13 @@ function useImporter(studying: number | null): Importer {
       setWaiting(null);
     }
   }, []);
-  const run = useCallback(async (label: string, work: () => Promise<number | void>, need?: PartId) => {
+  const run = useCallback(async (label: string, work: () => Promise<Route | void>, need?: PartId) => {
     setError(null);
     setBusy(label);
     try {
       if (need && !(await available(need))) return false;
-      const id = await work();
-      if (typeof id === "number") go({ name: "study", id });
+      const route = await work();
+      if (route) go(route);
       return true;
     } catch (e) {
       setError(errorText(e));
@@ -86,9 +94,9 @@ function useImporter(studying: number | null): Importer {
       if (plan.kind === "none") {
         setError("File này không mở được. Chọn video (.mp4, .mkv, .webm, .mov) kèm phụ đề (.srt, .ass, .vtt), hoặc một file PDF.");
       } else if (plan.kind === "video") {
-        await run(name(plan.files[0]), () => api.importFiles(plan.files), "ffmpeg");
+        await run(name(plan.files[0]), async () => ({ name: "study", id: await api.importFiles(plan.files) }), "ffmpeg");
       } else if (plan.kind === "pdf") {
-        await run(name(plan.path), () => api.importPdf(plan.path), "pdf");
+        await run(name(plan.path), async () => ({ name: "study", id: await api.importPdf(plan.path) }), "pdf");
       } else {
         const ok = await run("phụ đề", () => api.attachSubtitles(plan.sourceId, plan.files));
         if (ok) {
@@ -99,7 +107,34 @@ function useImporter(studying: number | null): Importer {
     },
     [studying, run, toast],
   );
-  const openYoutube = useCallback((link: string) => run("video YouTube", () => api.addYoutube(link), "ytdlp"), [run]);
+  const [offered, setOffered] = useState<string | null>(null);
+  const refuseOffer = useCallback(() => setOffered(null), []);
+  const openPlaylist = useCallback(
+    (link: string) => {
+      setOffered(null);
+      return run(
+        PLAYLIST,
+        async () => {
+          const { listId, cutFrom } = await api.addPlaylist(link);
+          if (cutFrom) toast(`Playlist có ${cutFrom} video, Torii lấy 500 video đầu`);
+          return { name: "lists", id: listId };
+        },
+        "ytdlp",
+      );
+    },
+    [run, toast],
+  );
+  const openYoutube = useCallback(
+    async (link: string, list?: number) => {
+      const names = linkNames(link);
+      if (names === "playlist") return openPlaylist(link);
+      setOffered(null);
+      const opened = await run("video YouTube", async () => ({ name: "study", id: await api.addYoutube(link), list }), "ytdlp");
+      if (opened && names === "both") setOffered(link);
+      return opened;
+    },
+    [run, openPlaylist],
+  );
   const openText = useCallback(async (title: string, text: string) => {
     try {
       go({ name: "study", id: await api.addText(title, text) });
@@ -108,7 +143,7 @@ function useImporter(studying: number | null): Importer {
       return errorText(e);
     }
   }, []);
-  return { busy, waiting, stopWaiting, error, open, openYoutube, openText, clearError };
+  return { busy, waiting, stopWaiting, error, open, openYoutube, offered, openPlaylist, refuseOffer, openText, clearError };
 }
 
 function Sidebar({ at, open, onToggle }: { at: Route["name"]; open: boolean; onToggle: () => void }) {
@@ -222,6 +257,26 @@ function CrashNote() {
   );
 }
 
+/** The video is open; the playlist its link came with is only added when the learner wants it. */
+function PlaylistOffer({ importer }: { importer: Importer }) {
+  const link = importer.offered;
+  if (!link) return null;
+  return (
+    <div className="crash-note playlist-offer" role="status">
+      <b>Link này nằm trong một playlist.</b>
+      <p className="muted small">Thêm cả playlist thành một danh sách học? Torii chỉ lấy tên các video, bạn bấm học video nào thì app mới chuẩn bị.</p>
+      <div className="acts">
+        <button className="btn btn-primary sm" type="button" onClick={() => importer.openPlaylist(link)}>
+          Thêm playlist
+        </button>
+        <button className="btn btn-quiet sm" type="button" onClick={importer.refuseOffer}>
+          Bỏ qua
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Files dropped anywhere on the window open as a new Source. */
 function DropVeil({ importer, studying }: { importer: Importer; studying: boolean }) {
   const [dragging, setDragging] = useState(false);
@@ -257,7 +312,9 @@ function DropVeil({ importer, studying }: { importer: Importer; studying: boolea
           <>
             <span className="spinner" aria-hidden="true" />
             <h2>Đang chuẩn bị {busy}</h2>
-            <p className="muted">Đọc phụ đề, tách câu, chuyển định dạng video nếu cần. Việc này có thể mất vài chục giây.</p>
+            <p className="muted">
+              {busy === PLAYLIST ? "Đọc tên các video trong playlist. Video nào bạn bấm học thì app mới chuẩn bị." : "Đọc phụ đề, tách câu, chuyển định dạng video nếu cần. Việc này có thể mất vài chục giây."}
+            </p>
           </>
         ) : (
           <>
@@ -278,7 +335,7 @@ function Shell({ route }: { route: Route }) {
   const { settings, set } = useSettings();
 
   // Home and the library show the error next to the box it came from.
-  const near = route.name === "home" || route.name === "library";
+  const near = route.name === "home" || route.name === "library" || (route.name === "lists" && !route.id);
   useEffect(() => {
     if (importer.error && !near) toast(importer.error);
   }, [importer.error, near, toast]);
@@ -304,13 +361,14 @@ function Shell({ route }: { route: Route }) {
       <Backdrop />
       <WindowBar />
       {!studying && <Topbar onFind={() => setFinding(true)} />}
-      {!studying && <Sidebar at={route.name === "theme" ? "settings" : route.name} open={open} onToggle={toggleSidebar} />}
+      {!studying && <Sidebar at={route.name === "theme" ? "settings" : route.name === "lists" ? "library" : route.name} open={open} onToggle={toggleSidebar} />}
       {/* A new screen starts at its top. */}
-      <div className="main" key={route.name === "podcasts" ? href(route) : route.name}>
+      <div className="main" key={route.name === "podcasts" || (route.name === "lists" && route.id) ? href(route) : route.name === "lists" ? "library" : route.name}>
         <AutoDownloadBar />
         {route.name === "home" && <Home importer={importer} />}
-        {route.name === "library" && <LibraryScreen importer={importer} />}
-        {route.name === "study" && <Study key={`${route.id}-${route.line ?? ""}`} id={route.id} lineId={route.line} />}
+        {(route.name === "library" || (route.name === "lists" && !route.id)) && <LibraryScreen importer={importer} lists={route.name === "lists"} />}
+        {route.name === "lists" && route.id && <ListScreen id={route.id} importer={importer} />}
+        {route.name === "study" && <Study key={`${route.id}-${route.line ?? ""}`} id={route.id} lineId={route.line} list={route.list} importer={importer} />}
         {route.name === "podcasts" && <Podcasts feed={route.feed} />}
         {route.name === "words" && <Words at={route.id} />}
         {route.name === "review" && <Review onDue={setDue} />}
@@ -319,6 +377,7 @@ function Shell({ route }: { route: Route }) {
       </div>
       <QuickFind open={finding} onOpen={() => setFinding(true)} onClose={() => setFinding(false)} commands={commands} />
       <CrashNote />
+      <PlaylistOffer importer={importer} />
       <DropVeil importer={importer} studying={studying} />
     </div>
   );

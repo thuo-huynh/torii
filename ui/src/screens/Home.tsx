@@ -4,6 +4,7 @@ import { Head } from "../components/Controls";
 import { Cover } from "../components/Cover";
 import { JaLine } from "../components/JaLine";
 import { Failed, Loading } from "../components/State";
+import { OpenEntry } from "../components/StudyLists";
 import { Icon } from "../Icons";
 import { fmtTime } from "../lib";
 import { percent, useLibrary } from "../library";
@@ -40,7 +41,7 @@ function Welcome({ importer }: { importer: Importer }) {
 }
 
 /** The Line the learner stopped at, over the cover of its Source. */
-function Continue({ data }: { data: HomeData }) {
+function Continue({ data, importer }: { data: HomeData; importer: Importer }) {
   const last = data.library[0];
   const line = data.current;
   const started = last.lastStudiedAt !== null;
@@ -65,10 +66,22 @@ function Continue({ data }: { data: HomeData }) {
           {last.title}
         </p>
       )}
+      {data.next?.entry && (
+        <div className="hero-go">
+          <OpenEntry entry={data.next.entry} list={data.next.listId} importer={importer} className="btn btn-primary lg">
+            <Icon name="next" />
+            Bài tiếp theo
+          </OpenEntry>
+          <span className="hero-from">
+            <b lang="ja">{data.next.entry.title}</b>
+            <span className="muted small">Đã xong bài này. Bài kế trong danh sách {data.next.list}</span>
+          </span>
+        </div>
+      )}
       <div className="hero-go">
-        <a className="btn btn-primary lg" href={href({ name: "study", id: last.id, line: started ? line?.id : undefined })}>
+        <a className={`btn ${data.next?.entry ? "btn-quiet" : "btn-primary lg"}`} href={href({ name: "study", id: last.id, line: started ? line?.id : undefined })}>
           <Icon name="play" />
-          {started ? "Học tiếp" : "Bắt đầu học"}
+          {data.next?.entry ? "Mở lại bài này" : started ? "Học tiếp" : "Bắt đầu học"}
         </a>
         <span className="hero-from">
           <b lang="ja">{last.title}</b>
@@ -133,7 +146,7 @@ export function Home({ importer }: { importer: Importer }) {
   return (
     <main className="page home">
       <h1 className="sr-only">Trang chủ</h1>
-      <Continue data={home} />
+      <Continue data={home} importer={importer} />
       <AddSource importer={importer} />
       <DueToday data={home} />
       <section>

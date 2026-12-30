@@ -267,6 +267,11 @@ fn recordings(handle: AppHandle, app: State<App>, line_id: i64) -> Res<Vec<fukik
 }
 
 #[tauri::command(async)]
+fn delete_recording(app: State<App>, id: i64) -> Res<()> {
+    app.with(|a| a.delete_recording(id))
+}
+
+#[tauri::command(async)]
 fn delete_source(handle: AppHandle, app: State<App>, id: i64) -> Res<()> {
     podcasts::stop_for_source(&handle, id);
     for ((_, source), cancel) in app.jobs.lock().unwrap_or_else(|p| p.into_inner()).iter() {
@@ -1249,6 +1254,7 @@ pub fn run() {
             dictation,
             save_recording,
             recordings,
+            delete_recording,
             models,
             model_download,
             model_pause,

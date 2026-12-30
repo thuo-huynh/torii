@@ -64,7 +64,17 @@ button.sw.active :is(small,rt,.sw-text){color:inherit}
 .practice>div:first-child p{font-size:14px}
 .lane{display:flex;align-items:center;gap:14px}
 .lane>b{width:38px;flex:none}
-.wave{width:100%;height:34px;fill:var(--accent)}
+.takes{align-items:flex-start}
+.takes>b{line-height:36px}
+.takes>.small{line-height:36px}
+.takes ul{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.takes li{display:flex;align-items:center;gap:10px}
+.takes .btn{flex:none;width:122px}
+.takes .icon-btn{color:var(--mute)}
+.take-wave{flex:1;min-width:0;max-width:320px}
+.wave{display:block;width:100%;height:28px;fill:var(--accent)}
+.live{flex:1 1 110px;max-width:360px;display:flex;align-items:center;gap:10px}
+.live .wave{flex:1;min-width:0;height:34px}
 .rec.on{outline:3px solid var(--accent);outline-offset:3px}
 .loop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .stepper{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:var(--r-full)}

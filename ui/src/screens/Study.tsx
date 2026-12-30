@@ -7,6 +7,7 @@ import { LookupColumn } from "../components/Lookup";
 import { LineList, NearLines, type View, VIEWS } from "../components/Lines";
 import { NoLines } from "../components/NoLines";
 import { DocPane, Player } from "../components/Player";
+import { hush } from "../voice";
 import { DictationPanel, DictationResult, LoopPanel, ShadowPanel } from "../components/Practice";
 import { SavedHere } from "../components/SavedHere";
 import { NextInList } from "../components/StudyLists";
@@ -194,6 +195,12 @@ export function Study({ id, lineId, list: listId, importer }: { id: number; line
     goTo(i, playing);
   };
   const onPick = useCallback((i: number) => pick.current(i), []);
+
+  /** Nothing but the learner may reach the microphone. */
+  const quiet = () => {
+    ctl.current?.pause();
+    hush();
+  };
 
   useShortcut("prev", () => goTo(cur - 1, goOn));
   useShortcut("next", () => goTo(cur + 1, goOn));
@@ -409,7 +416,7 @@ export function Study({ id, lineId, list: listId, importer }: { id: number; line
 
       <div className={`study-left practising-${layout === "normal" ? mode : "watch"}`}>
         <div className="watch">{doc ? <DocPane src={src} lines={lines} cur={cur} onPick={onPick} /> : <Player src={src} playback={playback} startMs={line.startMs} onCopy={load} />}</div>
-        {layout === "normal" && mode === "shadow" && <ShadowPanel line={line} waits={!doc && stops} onPlayOriginal={() => goTo(cur, true)} />}
+        {layout === "normal" && mode === "shadow" && <ShadowPanel line={line} waits={!doc && stops} onPlayOriginal={() => goTo(cur, true)} onRecord={quiet} />}
         {layout === "normal" && mode === "listen" && <DictationPanel line={line} result={result ?? null} onChecked={(r) => setHeard((h) => new Map(h).set(line.id, r))} onReplay={() => goTo(cur, true)} />}
         {layout === "focus" && (
           <div className="focus-title">

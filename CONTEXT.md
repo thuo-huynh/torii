@@ -81,6 +81,10 @@ _Avoid_: Practice type, exercise
 **Shadowing**:
 Recording yourself repeating a Line right after hearing it, then comparing against the original audio. No automatic score in v1.
 
+**Recording**:
+The learner's own voice saying one Line, made in Shadowing. The newest three of each Line are kept. The learner can delete any of them, or cancel one while it is being made, which leaves the others as they were.
+_Avoid_: Take, attempt, clip (that is the original's sound)
+
 **Dictation**:
 Typing a Line you just heard with the Japanese text hidden, then checking it.
 _Avoid_: Listening test, Luyện nghe (UI label only)

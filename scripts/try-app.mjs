@@ -1,5 +1,5 @@
 // Uses the installed app on Windows the way a learner does and looks at what Windows makes of it: the
-// small window, the open dropdown, a word's meanings, a podcast, the tray, starting with Windows, the reminder and the colours left
+// small window, the open dropdown, a word's meanings, recording oneself, a podcast, the tray, starting with Windows, the reminder and the colours left
 // for the installer. For GitHub, or a Windows account without Torii: it writes to its data.
 //   node scripts/try-app.mjs <folder of fukikae.exe>
 import { execFileSync, spawn } from "node:child_process";
@@ -117,7 +117,7 @@ const near = (a, b, by = 2) => Math.abs(a - b) <= by;
 
 screen(100);
 // The variable for this in the environment is ignored for an administrator, which GitHub's account is.
-powershell(`$at = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'; New-Item -Force $at | Out-Null; Set-ItemProperty $at 'fukikae.exe' '--remote-debugging-port=${PORT} --remote-allow-origins=*'`);
+powershell(`$at = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'; New-Item -Force $at | Out-Null; Set-ItemProperty $at 'fukikae.exe' '--remote-debugging-port=${PORT} --remote-allow-origins=* --use-fake-device-for-media-stream --use-fake-ui-for-media-stream'`);
 let app = await App.start();
 const settings = Object.fromEntries(await app.call("settings"));
 check("tray, start with Windows and reminder are off at first", ["tray", "autostart", "reminder"].every((k) => settings[k] === "off"));
@@ -267,6 +267,27 @@ await app.click(".lookup .sense-foot .link-btn");
 await wait(300);
 check("English is one press away", (await lookup()).includes("up-to-date"));
 await app.picture("lookup");
+
+// ---------- recording oneself in Shadowing, with the webview's pretend microphone that beeps ----------
+
+await app.go("#/home");
+await app.go(`#/study/${source}`);
+await until("the lesson", () => app.js(`!!document.querySelector(".tab")`));
+await app.js(`[...document.querySelectorAll(".tab")].find((t) => t.textContent === "Shadowing").click()`);
+await until("the button to record", () => app.js(`!!document.querySelector(".rec")`));
+await app.click(".rec");
+const moves = await until("the waveform to move", () => app.js(`[...document.querySelectorAll(".live rect")].some((r) => Number(r.getAttribute("height")) > 5)`)).catch(() => false);
+check("the waveform follows the microphone", moves);
+await app.picture("shadowing-recording");
+await app.click(".rec");
+const drawn = await until("the Recording's own waveform", () => app.js(`document.querySelectorAll(".takes li .wave rect").length > 0`)).catch(() => false);
+check("a kept Recording shows its waveform, read from its file", drawn);
+await app.picture("shadowing");
+const recordingFiles = () => (existsSync(join(data, "recordings")) ? readdirSync(join(data, "recordings"), { recursive: true }).filter((f) => f.endsWith(".webm")).length : 0);
+check("its file is there", recordingFiles() === 1, recordingFiles());
+await app.click(`button[aria-label="Xoá bản ghi mới nhất"]`);
+const erased = await until("the file to go", () => recordingFiles() === 0, 10).catch(() => false);
+check("deleting it removes its file", erased);
 
 // ---------- a podcast (#57), from a server in this script ----------
 

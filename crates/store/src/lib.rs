@@ -6,8 +6,10 @@ use fukikae_core::language::Lang;
 use fukikae_core::subtitle::Cue;
 use rusqlite::{params, Connection, OptionalExtension};
 
+mod lists;
 mod podcasts;
 mod words;
+pub use lists::{ListEntry, PlaylistVideo, StudyList};
 pub use podcasts::{EpisodeOrigin, FollowedPodcast, NewEpisode, PodcastSummary};
 pub use words::{ExampleView, ReviewItem, SaveWord, SavedWordView};
 
@@ -153,6 +155,8 @@ pub struct LibraryItem {
     /// Position of the last studied Line in the studied Track.
     pub progress_idx: Option<usize>,
     pub last_studied_at: Option<DateTime<Utc>>,
+    /// The learner has been at its last Line.
+    pub finished: bool,
     pub ja_origin: Option<TrackOrigin>,
     pub vi_origin: Option<TrackOrigin>,
     /// The learner's file, or the YouTube id.
@@ -308,6 +312,33 @@ CREATE TABLE podcast_source(
 );
 "#, r#"
 ALTER TABLE podcast ADD COLUMN complete INTEGER NOT NULL DEFAULT 1;
+"#, r#"
+CREATE TABLE study_list(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at TEXT NOT NULL,
+  playlist_id TEXT UNIQUE,
+  read_at TEXT
+);
+CREATE TABLE study_list_entry(
+  id INTEGER PRIMARY KEY,
+  list_id INTEGER NOT NULL REFERENCES study_list(id) ON DELETE CASCADE,
+  place INTEGER NOT NULL,
+  source_id INTEGER REFERENCES source(id) ON DELETE CASCADE,
+  video_id TEXT,
+  title TEXT,
+  duration_ms INTEGER,
+  removed INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(list_id, source_id),
+  UNIQUE(list_id, video_id),
+  CHECK((source_id IS NULL) != (video_id IS NULL))
+);
+CREATE INDEX study_list_entry_source ON study_list_entry(source_id);
+ALTER TABLE source ADD COLUMN finished_at TEXT;
+UPDATE source SET finished_at = last_studied_at WHERE progress_line_id = (
+  SELECT id FROM line WHERE track_id = (SELECT max(id) FROM track WHERE source_id = source.id AND lang = 'ja') ORDER BY idx DESC LIMIT 1
+);
 "#];
 
 /// A text column without copying it.
@@ -622,7 +653,7 @@ impl Store {
                     (SELECT idx FROM line WHERE id = s.progress_line_id AND track_id = ja.id),
                     (SELECT origin FROM track WHERE id = ja.id),
                     (SELECT origin FROM track WHERE id = vi.id),
-                    s.origin_uri
+                    s.origin_uri, s.finished_at IS NOT NULL
              FROM source s LEFT JOIN ja ON ja.source_id = s.id LEFT JOIN vi ON vi.source_id = s.id
              ORDER BY s.last_studied_at IS NULL, s.last_studied_at DESC, s.id DESC",
         )?;
@@ -639,6 +670,7 @@ impl Store {
                 ja_origin: r.get::<_, Option<String>>(8)?.as_deref().and_then(TrackOrigin::parse),
                 vi_origin: r.get::<_, Option<String>>(9)?.as_deref().and_then(TrackOrigin::parse),
                 origin_uri: r.get(10)?,
+                finished: r.get(11)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -677,6 +709,16 @@ impl Store {
     /// True when a Source plays this file.
     pub fn media_in_use(&self, path: &str) -> Result<bool> {
         Ok(self.conn.query_row("SELECT EXISTS(SELECT 1 FROM source WHERE media_path = ?1)", [path], |r| r.get(0))?)
+    }
+
+    /// The Source is Finished once the learner has been at its last Line, and stays so.
+    pub fn finish_at_last_line(&self, source_id: i64, line_id: i64, at: DateTime<Utc>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE source SET finished_at = ?3 WHERE id = ?1 AND finished_at IS NULL AND ?2 = (
+               SELECT id FROM line WHERE track_id = (SELECT max(id) FROM track WHERE source_id = ?1 AND lang = 'ja') ORDER BY idx DESC LIMIT 1)",
+            params![source_id, line_id, at],
+        )?;
+        Ok(())
     }
 
     /// Remembers where the learner is in a Source.

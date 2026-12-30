@@ -171,7 +171,7 @@ fn home_shows_the_line_the_learner_stopped_at() {
     assert_eq!((home.library[0].id, home.current.unwrap().ja.as_str()), (new, "庭が静かです。"));
 
     let second = api.study(old).unwrap().lines[1].id;
-    api.set_progress(old, second).unwrap();
+    api.set_progress(old, second, false).unwrap();
     let home = api.home(now).unwrap();
     let line = home.current.unwrap();
     assert_eq!((home.library[0].id, line.id, line.ja.as_str()), (old, second, "明日は暑いです。"));

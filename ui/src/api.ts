@@ -1,6 +1,6 @@
 // The window talks to Rust only through these calls (spec 3: the UI never touches files or the database).
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
-import type { AutoDownload, DataInfo, Downloading, FoundPodcast, Podcast, Podcasts, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, Lookup, MiniStyle, ReviewCard, SavedWord, Settings, Study, Update, VoiceStyle } from "./types";
+import type { AutoDownload, DataInfo, Downloading, FoundPodcast, Podcast, Podcasts, ModelInfo, Dictation, Found, Recording, Grade, Home, LibraryItem, ListView, Lookup, MiniStyle, Next, PlaylistRead, ReviewCard, SavedWord, Settings, Study, StudyList, Update, VoiceStyle } from "./types";
 import { mockInvoke } from "./mock";
 import type { InstallerColors } from "./themes";
 
@@ -34,6 +34,23 @@ export const api = {
   importPdf: (path: string) => invoke<number>("import_pdf", { path }),
   addText: (title: string, text: string) => invoke<number>("add_text", { title, text }),
   addYoutube: (link: string) => invoke<number>("add_youtube", { link }),
+  /** Most recently used first. With a Source, each says whether it has it. */
+  studyLists: (sourceId: number | null = null) => invoke<StudyList[]>("study_lists", { sourceId }),
+  studyList: (id: number) => invoke<ListView>("study_list", { id }),
+  addStudyList: (name: string) => invoke<number>("add_study_list", { name }),
+  renameStudyList: (id: number, name: string) => invoke<void>("rename_study_list", { id, name }),
+  deleteStudyList: (id: number) => invoke<void>("delete_study_list", { id }),
+  /** False when the Source is in it already. */
+  addToStudyList: (listId: number, sourceId: number) => invoke<boolean>("add_to_study_list", { listId, sourceId }),
+  /** Takes an entry out of its Study list, or puts it back where it was. */
+  setEntryRemoved: (id: number, removed: boolean) => invoke<void>("set_entry_removed", { id, removed }),
+  orderStudyList: (id: number, entries: number[]) => invoke<void>("order_study_list", { id, entries }),
+  useStudyList: (id: number) => invoke<void>("use_study_list", { id }),
+  nextInList: (listId: number, sourceId: number) => invoke<Next | null>("next_in_list", { listId, sourceId }),
+  /** The Study list of a YouTube playlist, made from it the first time. */
+  addPlaylist: (link: string) => invoke<PlaylistRead>("add_playlist", { link }),
+  /** Asks YouTube for the videos added to the playlist since. */
+  updatePlaylist: (id: number) => invoke<PlaylistRead>("update_playlist", { id }),
   podcasts: () => invoke<Podcasts>("podcasts"),
   /** A Podcast as it was last read; null when it has to be read first. */
   podcast: (feed: string) => invoke<Podcast | null>("podcast", { feed }),

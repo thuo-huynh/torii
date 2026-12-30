@@ -6,6 +6,7 @@ import "./shell.css";
 import "./study.css";
 import "./cards.css";
 import "./podcasts.css";
+import "./lists.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(

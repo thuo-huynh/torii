@@ -564,7 +564,7 @@ fn a_backup_brings_podcasts_and_lines_to_another_computer_and_the_audio_comes_ag
     let link = format!("{}/feed", p.server.base);
     api.follow(&link, Utc::now()).unwrap();
     let line = api.study(id).unwrap().lines[1].clone();
-    api.set_progress(id, line.id).unwrap();
+    api.set_progress(id, line.id, false).unwrap();
     api.set_learner_translation(line.id, "Hôm nay lạnh nhỉ.").unwrap();
     let backup = p.dir.path().join("backup.sqlite");
     api.export(&backup).unwrap();

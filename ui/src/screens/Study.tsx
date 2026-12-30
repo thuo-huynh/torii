@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "../api";
+import type { Importer } from "../App";
 import { JobBar, ModelOffer, useJob, useModelReady } from "../components/Jobs";
 import { Segmented, Select } from "../components/Controls";
 import { LookupColumn } from "../components/Lookup";
@@ -8,6 +9,7 @@ import { NoLines } from "../components/NoLines";
 import { DocPane, Player } from "../components/Player";
 import { DictationPanel, DictationResult, LoopPanel, ShadowPanel } from "../components/Practice";
 import { SavedHere } from "../components/SavedHere";
+import { NextInList } from "../components/StudyLists";
 import { StageLine, Translation } from "../components/Stage";
 import { Failed, Loading } from "../components/State";
 import { Timeline } from "../components/Timeline";
@@ -42,7 +44,8 @@ const speedText = (percent: number) => `${String(percent / 100).replace(".", ","
 const NONE: Line[] = [];
 export const MINI: Record<MiniStyle, string> = { strip: "Dải ngang", square: "Vuông", wide: "Rộng có phụ đề" };
 
-export function Study({ id, lineId }: { id: number; lineId?: number }) {
+/** `list`: the Study list it was opened from. */
+export function Study({ id, lineId, list: listId, importer }: { id: number; lineId?: number; list?: number; importer: Importer }) {
   const toast = useToast();
   const keys = useKeymap();
   const { settings, set } = useSettings();
@@ -80,6 +83,10 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
       return null;
     }
   }, [id]);
+
+  useEffect(() => {
+    if (listId) api.useStudyList(listId).catch(() => {});
+  }, [listId]);
 
   const byVideo = settings.accent === "video";
   useEffect(() => {
@@ -316,8 +323,9 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
     );
 
   const src = data.source;
+  const backTo = listId ? "Quay lại danh sách học" : "Quay lại trang chủ";
   const back = (
-    <a className="icon-btn" href={href({ name: "home" })} aria-label="Quay lại trang chủ" title="Quay lại trang chủ">
+    <a className="icon-btn" href={href(listId ? { name: "lists", id: listId } : { name: "home" })} aria-label={backTo} title={backTo}>
       <Icon name="back" />
     </a>
   );
@@ -426,6 +434,7 @@ export function Study({ id, lineId }: { id: number; lineId?: number }) {
             )}
             {mode === "loop" && <LoopPanel times={loops} round={round} onTimes={setLoops} />}
             {doc && voiceNote}
+            {listId && cur === lines.length - 1 && !captions.job.running && <NextInList list={listId} sourceId={id} importer={importer} />}
           </section>
         )}
       </div>

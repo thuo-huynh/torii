@@ -15,7 +15,7 @@ export const SETTINGS_TABS = {
 } as const;
 export type SettingsTab = keyof typeof SETTINGS_TABS;
 
-export type Route = { name: "home" } | { name: "library" } | { name: "study"; id: number; line?: number } | { name: "review" } | { name: "words"; id?: number } | { name: "podcasts"; feed?: string } | { name: "theme"; id: string } | { name: "settings"; tab: SettingsTab };
+export type Route = { name: "home" } | { name: "library" } | { name: "lists"; id?: number } | { name: "study"; id: number; line?: number; list?: number } | { name: "review" } | { name: "words"; id?: number } | { name: "podcasts"; feed?: string } | { name: "theme"; id: string } | { name: "settings"; tab: SettingsTab };
 
 /** An address broken by hand must not take the app down. */
 const decode = (text: string) => {
@@ -27,8 +27,9 @@ const decode = (text: string) => {
 };
 
 export function parseRoute(hash: string): Route {
-  const [, name, id, line] = hash.replace(/^#/, "").split("/");
-  if (name === "study" && Number(id) > 0) return { name: "study", id: Number(id), line: Number(line) > 0 ? Number(line) : undefined };
+  const [, name, id, line, list] = hash.replace(/^#/, "").split("/");
+  if (name === "study" && Number(id) > 0) return { name: "study", id: Number(id), line: Number(line) > 0 ? Number(line) : undefined, list: Number(list) > 0 ? Number(list) : undefined };
+  if (name === "lists") return { name, id: Number(id) > 0 ? Number(id) : undefined };
   if (name === "words") return { name, id: Number(id) > 0 ? Number(id) : undefined };
   if (name === "podcasts") return { name, feed: id ? decode(id) : undefined };
   if (name === "theme") return { name, id: id || "new" };
@@ -38,7 +39,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export const href = (r: Route) =>
-  r.name === "study" ? `#/study/${r.id}${r.line ? `/${r.line}` : ""}` : r.name === "settings" ? `#/settings/${r.tab}` : r.name === "theme" ? `#/theme/${r.id}` : r.name === "words" && r.id ? `#/words/${r.id}` : r.name === "podcasts" && r.feed ? `#/podcasts/${encodeURIComponent(r.feed)}` : `#/${r.name}`;
+  r.name === "study" ? `#/study/${r.id}${r.list ? `/${r.line ?? 0}/${r.list}` : r.line ? `/${r.line}` : ""}` : r.name === "settings" ? `#/settings/${r.tab}` : r.name === "theme" ? `#/theme/${r.id}` : (r.name === "words" || r.name === "lists") && r.id ? `#/${r.name}/${r.id}` : r.name === "podcasts" && r.feed ? `#/podcasts/${encodeURIComponent(r.feed)}` : `#/${r.name}`;
 export const go = (r: Route) => {
   // Asked for the Line or word this address already names, after moving away from it: go there again.
   if (location.hash === href(r) && (r.name === "study" || r.name === "words")) {

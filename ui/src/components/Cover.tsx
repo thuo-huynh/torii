@@ -4,6 +4,16 @@ import { Icon } from "../Icons";
 import { KIND } from "../library";
 import type { LibraryItem } from "../types";
 
+/** The picture of a video that is not a Source yet, straight from YouTube. */
+export function VideoCover({ id }: { id: string }) {
+  const [gone, setGone] = useState(false);
+  return (
+    <span className="cover" aria-hidden="true">
+      {gone ? <Icon name="yt" className="ico big" /> : <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" onError={() => setGone(true)} />}
+    </span>
+  );
+}
+
 /** A Source's picture. A PDF or a text shows its own words; a video without a picture its kind. */
 export function Cover({ item, className = "" }: { item: Pick<LibraryItem, "kind" | "title" | "cover">; className?: string }) {
   // The cache may have been cleaned since the library was read.

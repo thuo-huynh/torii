@@ -4,16 +4,18 @@ import type { Importer } from "../App";
 import { AddSource } from "../components/AddSource";
 import { Segmented } from "../components/Controls";
 import { Cover } from "../components/Cover";
+import { AddToList } from "../components/StudyLists";
 import { Empty, Failed, Loading } from "../components/State";
 import { Icon } from "../Icons";
 import { fmtTime } from "../lib";
 import { KIND, percent, studiedWhen, subsLabel, useLibrary } from "../library";
 import { matches } from "../text";
 import type { Kind, LibraryItem } from "../types";
-import { Confirm, href, useToast } from "../ui";
+import { Confirm, go, href, useToast } from "../ui";
+import { Lists } from "./Lists";
 
 /** One Source as a row: cover, name, where the learner is, Saved words. */
-export function SourceRow({ item, onDelete }: { item: LibraryItem; onDelete?: () => void }) {
+export function SourceRow({ item, onAdd, onDelete }: { item: LibraryItem; onAdd?: () => void; onDelete?: () => void }) {
   const done = percent(item);
   return (
     <li className="source">
@@ -36,6 +38,11 @@ export function SourceRow({ item, onDelete }: { item: LibraryItem; onDelete?: ()
         </span>
         <span className="source-when muted small">{studiedWhen(item.lastStudiedAt)}</span>
       </a>
+      {onAdd && (
+        <button className="icon-btn" type="button" title="Thêm vào danh sách học" aria-label={`Thêm ${item.title} vào danh sách học`} onClick={onAdd}>
+          <Icon name="plus" />
+        </button>
+      )}
       {onDelete && (
         <button className="icon-btn" type="button" title="Xoá khỏi thư viện" aria-label={`Xoá ${item.title} khỏi thư viện`} onClick={onDelete}>
           <Icon name="trash" />
@@ -47,12 +54,17 @@ export function SourceRow({ item, onDelete }: { item: LibraryItem; onDelete?: ()
 
 const KINDS: [Kind | "all", string][] = [["all", "Tất cả"], ["localVideo", "Video"], ["youtube", "YouTube"], ["podcast", "Podcast"], ["pdf", "PDF"], ["text", "Văn bản"]];
 
-export function LibraryScreen({ importer }: { importer: Importer }) {
+const PARTS = [["library", "Bài"], ["lists", "Danh sách học"]] as const;
+
+/** `lists`: shows the Study lists instead of the Sources. */
+export function LibraryScreen({ importer, lists }: { importer: Importer; lists: boolean }) {
   const { home, error, reload } = useLibrary();
   const toast = useToast();
   const [kind, setKind] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<LibraryItem | null>(null);
+
+  const [adding, setAdding] = useState<LibraryItem | null>(null);
 
   const remove = async (l: LibraryItem) => {
     setDeleting(null);
@@ -71,7 +83,10 @@ export function LibraryScreen({ importer }: { importer: Importer }) {
     <main className="page">
       <h1>Thư viện</h1>
       <AddSource importer={importer} />
-      {error && !home ? (
+      <Segmented label="Xem" value={lists ? "lists" : "library"} options={PARTS} onChange={(name) => go({ name })} />
+      {lists ? (
+        <Lists />
+      ) : error && !home ? (
         <Failed error={error} next={<button className="btn btn-quiet" type="button" onClick={reload}>Thử lại</button>} />
       ) : !home ? (
         <Loading>Đang mở thư viện</Loading>
@@ -91,7 +106,7 @@ export function LibraryScreen({ importer }: { importer: Importer }) {
           {found.length > 0 ? (
             <ul className="sources" aria-label="Thư viện">
               {found.map((l) => (
-                <SourceRow key={l.id} item={l} onDelete={() => setDeleting(l)} />
+                <SourceRow key={l.id} item={l} onAdd={() => setAdding(l)} onDelete={() => setDeleting(l)} />
               ))}
             </ul>
           ) : (
@@ -116,6 +131,7 @@ export function LibraryScreen({ importer }: { importer: Importer }) {
           )}
         </section>
       )}
+      {adding && <AddToList item={adding} onClose={() => setAdding(null)} />}
       {deleting && (
         <Confirm
           title={`Xoá “${deleting.title}” khỏi thư viện?`}

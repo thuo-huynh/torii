@@ -294,7 +294,7 @@ await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const feed = `http://127.0.0.1:${server.address().port}/feed.xml`;
 await app.go("#/podcasts");
 // Only with the keyboard, as somebody without a mouse has to.
-await app.js(`document.querySelector('input[aria-label="Tên podcast hoặc link RSS"]').focus()`);
+await app.js(`document.querySelector('input[aria-label="Tên podcast hoặc link"]').focus()`);
 await app.send("Input.insertText", { text: feed });
 await app.key("Enter", "Enter", 13);
 await until("the Podcast", () => app.js(`!!document.querySelector(".episode")`));

@@ -3,7 +3,7 @@
 //! Everything slow (feeds, pictures, audio) is a function or a value that needs no [`Api`], so
 //! the database stays free: ask the Api what to do, do it, then hand the result back.
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -124,15 +124,18 @@ impl FeedToRead {
         match &self.how {
             How::Feed(version) => fukikae_podcast::read(&self.feed, version).map(WasRead::Feed).map_err(feed_error),
             How::Channel { base, known, count } => {
+                let mut asked = None;
                 if let Some(id) = channel::id_in(&self.feed).filter(|_| !known.is_empty()) {
-                    let newest = channel::newest(base, id).map_err(channel_error)?;
-                    if newest.is_empty() || newest.iter().any(|v| known.contains(&v.id)) {
-                        return Ok(WasRead::Newest(newest));
+                    match channel::newest(base, id).map_err(channel_error) {
+                        Ok(newest) if newest.is_empty() || newest.iter().any(|v| known.contains(&v.id)) => return Ok(WasRead::Newest(newest)),
+                        Err(e @ (ApiError::ChannelOffline | ApiError::ChannelLimited)) => return Err(e),
+                        // A feed that is out of order says nothing about the channel.
+                        other => asked = Some(other.unwrap_or_default()),
                     }
                 }
                 let listed = with_ytdlp(ytdlp, |y| y.channel(&self.feed, *count))?;
                 // Only the feed has dates. The list is good without them.
-                let newest = channel::newest(base, &listed.id).unwrap_or_default();
+                let newest = asked.unwrap_or_else(|| channel::newest(base, &listed.id).unwrap_or_default());
                 Ok(WasRead::Channel(listed, newest))
             }
         }
@@ -384,6 +387,11 @@ impl Api {
                 }
                 let mut feed = channel_feed(c);
                 put_newest(&mut feed, newest);
+                // The list has no dates, so those Torii already had stay.
+                let dates: HashMap<String, _> = self.feed_of(&address).map(|f| f.episodes).unwrap_or_default().into_iter().map(|e| (e.key, e.published_at)).collect();
+                for e in feed.episodes.iter_mut().filter(|e| e.published_at.is_none()) {
+                    e.published_at = dates.get(&e.key).copied().flatten();
+                }
                 (feed, Version::default())
             }
             WasRead::Newest(videos) => {

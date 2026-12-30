@@ -15,11 +15,15 @@ All Sources the learner has brought in, with their study progress.
 _Avoid_: Collection, playlist
 
 **Podcast**:
-A spoken series the learner can open or follow, known by the address of its feed. It is not itself a Source.
-_Avoid_: Show, channel, series
+A spoken series the learner can open or follow. It comes from a feed or from a YouTube channel. It is not itself a Source.
+_Avoid_: Show, series, channel (when meaning any Podcast)
+
+**YouTube channel**:
+A channel opened as a Podcast; its ordinary videos are the Episodes. Any channel can be opened, because YouTube does not say which ones are podcasts. A series that has both a feed and a channel is two Podcasts.
+_Avoid_: YouTube podcast
 
 **Episode**:
-One part of a Podcast. It becomes a Source only when the learner chooses to study it.
+One part of a Podcast. It becomes a Source only when the learner chooses to study it. One from a YouTube channel becomes the same Source as pasting its link.
 _Avoid_: Track, item, lesson
 
 **Follow**:
